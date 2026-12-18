@@ -1,0 +1,17 @@
+﻿{
+  "name": "kasbon-be",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hono": "^4.12.12"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.39",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.3"
+  }
+}
