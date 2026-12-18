@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/database_provider.dart';
+import '../../../models/debt_with_payments.dart';
+import '../../../models/enums/debt_direction.dart';
+import '../../../models/enums/debt_filter.dart';
+import '../data/debt_repository.dart';
+import '../data/payment_repository.dart';
+
+final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
+  return PaymentRepository(ref.watch(databaseProvider));
+});
+
+final debtRepositoryProvider = Provider<DebtRepository>((ref) {
+  return DebtRepository(
+    ref.watch(databaseProvider),
+    ref.watch(paymentRepositoryProvider),
+  );
+});
+
+class DebtListQuery {
+  const DebtListQuery({required this.arah, required this.filter});
+
+  final DebtDirection arah;
+  final DebtFilter filter;
+
+  @override
+  bool operator ==(Object other) {
+    return other is DebtListQuery &&
+        other.arah == arah &&
+        other.filter == filter;
+  }
+
+  @override
+  int get hashCode => Object.hash(arah, filter);
+}
+
+final debtListProvider = AsyncNotifierProvider.family<
+    DebtListNotifier, List<DebtWithPayments>, DebtListQuery>(DebtListNotifier.new);
+
+class DebtListNotifier
+    extends FamilyAsyncNotifier<List<DebtWithPayments>, DebtListQuery> {
+  late DebtListQuery _query;
+
+  @override
+  Future<List<DebtWithPayments>> build(DebtListQuery query) async {
+    _query = query;
+    return ref.read(debtRepositoryProvider).getDebts(
+          arah: query.arah,
+          filter: query.filter,
+        );
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(debtRepositoryProvider).getDebts(
+            arah: _query.arah,
+            filter: _query.filter,
+          ),
+    );
+  }
+}

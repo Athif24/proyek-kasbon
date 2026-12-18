@@ -10,9 +10,9 @@ import '../features/splash/screens/splash_screen.dart';
 import '../features/stats/screens/stats_screen.dart';
 import 'route_names.dart';
 
-GoRouter createAppRouter() {
+GoRouter createAppRouter({String initialLocation = RoutePaths.splash}) {
   return GoRouter(
-    initialLocation: RoutePaths.home,
+    initialLocation: initialLocation,
     routes: [
       GoRoute(
         path: RoutePaths.splash,
