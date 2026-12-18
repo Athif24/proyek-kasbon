@@ -1,4 +1,4 @@
-package com.example.kasbon_mobile
+﻿package com.kasbon.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,0 +1,65 @@
+﻿import 'package:go_router/go_router.dart';
+
+import '../features/debts/screens/debt_detail_screen.dart';
+import '../features/debts/screens/debt_form_screen.dart';
+import '../features/debts/screens/debt_list_screen.dart';
+import '../features/home/screens/home_screen.dart';
+import '../features/notifications/screens/notification_screen.dart';
+import '../features/profile/screens/profile_screen.dart';
+import '../features/splash/screens/splash_screen.dart';
+import '../features/stats/screens/stats_screen.dart';
+import 'route_names.dart';
+
+GoRouter createAppRouter() {
+  return GoRouter(
+    initialLocation: RoutePaths.home,
+    routes: [
+      GoRoute(
+        path: RoutePaths.splash,
+        name: RouteNames.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.home,
+        name: RouteNames.home,
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.debts,
+        name: RouteNames.debts,
+        builder: (context, state) => const DebtListScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.debtForm,
+        name: RouteNames.debtForm,
+        builder: (context, state) {
+          final debtId = state.uri.queryParameters['id'];
+          return DebtFormScreen(debtId: debtId);
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.debtDetail,
+        name: RouteNames.debtDetail,
+        builder: (context, state) {
+          final debtId = state.pathParameters['id'] ?? '';
+          return DebtDetailScreen(debtId: debtId);
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.stats,
+        name: RouteNames.stats,
+        builder: (context, state) => const StatsScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.notifications,
+        name: RouteNames.notifications,
+        builder: (context, state) => const NotificationScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.profile,
+        name: RouteNames.profile,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+    ],
+  );
+}
