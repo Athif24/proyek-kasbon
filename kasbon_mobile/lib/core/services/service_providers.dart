@@ -7,6 +7,7 @@ import 'contact_api.dart';
 import 'notification_api.dart';
 import 'notification_service.dart';
 import 'reminder_scheduler.dart';
+import 'share_api.dart';
 import 'whatsapp_api.dart';
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
@@ -31,4 +32,8 @@ final whatsappServiceProvider = Provider<WhatsappApi>((ref) {
 
 final contactServiceProvider = Provider<ContactApi>((ref) {
   return ContactService();
+});
+
+final shareServiceProvider = Provider<ShareApi>((ref) {
+  return ShareService();
 });

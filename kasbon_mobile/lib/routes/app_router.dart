@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/backup/screens/backup_export_screen.dart';
 import '../features/debts/screens/debt_detail_screen.dart';
 import '../features/debts/screens/debt_form_screen.dart';
 import '../features/debts/screens/debt_list_screen.dart';
@@ -77,6 +78,11 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.splash}) {
         path: RoutePaths.waTemplateEditor,
         name: RouteNames.waTemplateEditor,
         builder: (context, state) => const WaTemplateEditorScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.backupExport,
+        name: RouteNames.backupExport,
+        builder: (context, state) => const BackupExportScreen(),
       ),
     ],
   );

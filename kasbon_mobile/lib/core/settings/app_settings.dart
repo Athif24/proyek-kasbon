@@ -6,6 +6,7 @@
   static const String reminderMinute = 'reminder_minute';
   static const String waTemplatePiutang = 'wa_template_piutang';
   static const String waTemplateHutang = 'wa_template_hutang';
+  static const String lastBackupAt = 'last_backup_at';
 }
 
 class AppSettingDefaults {
@@ -44,6 +45,7 @@ class AppSettingsData {
     required this.reminderMinute,
     required this.waTemplatePiutang,
     required this.waTemplateHutang,
+    this.lastBackupAt,
   });
 
   final bool notificationsEnabled;
@@ -52,12 +54,16 @@ class AppSettingsData {
   final String waTemplatePiutang;
   final String waTemplateHutang;
 
+  /// ISO UTC waktu cadangan terakhir, atau null jika belum pernah.
+  final String? lastBackupAt;
+
   factory AppSettingsData.defaults() => const AppSettingsData(
         notificationsEnabled: AppSettingDefaults.notificationsEnabled,
         reminderHour: AppSettingDefaults.reminderHour,
         reminderMinute: AppSettingDefaults.reminderMinute,
         waTemplatePiutang: AppSettingDefaults.waTemplatePiutang,
         waTemplateHutang: AppSettingDefaults.waTemplateHutang,
+        lastBackupAt: null,
       );
 
   AppSettingsData copyWith({
@@ -66,6 +72,7 @@ class AppSettingsData {
     int? reminderMinute,
     String? waTemplatePiutang,
     String? waTemplateHutang,
+    String? lastBackupAt,
   }) {
     return AppSettingsData(
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
@@ -73,6 +80,7 @@ class AppSettingsData {
       reminderMinute: reminderMinute ?? this.reminderMinute,
       waTemplatePiutang: waTemplatePiutang ?? this.waTemplatePiutang,
       waTemplateHutang: waTemplateHutang ?? this.waTemplateHutang,
+      lastBackupAt: lastBackupAt ?? this.lastBackupAt,
     );
   }
 

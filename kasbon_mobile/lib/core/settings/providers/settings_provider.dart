@@ -33,6 +33,20 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettingsData> {
     await ref.read(reminderSchedulerProvider).rescheduleAll();
   }
 
+  Future<void> catatBackup(String isoUtc) async {
+    await ref.read(settingsRepositoryProvider).setLastBackupAt(isoUtc);
+    state = AsyncData(
+      (state.value ?? AppSettingsData.defaults()).copyWith(lastBackupAt: isoUtc),
+    );
+  }
+
+  /// Dipanggil setelah pemulihan agar provider langsung mencerminkan isi berkas.
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(
+      () => ref.read(settingsRepositoryProvider).get(),
+    );
+  }
+
   Future<void> setWaTemplatePiutang(String value) async {
     await ref.read(settingsRepositoryProvider).setWaTemplatePiutang(value);
     state = AsyncData((state.value ?? AppSettingsData.defaults())

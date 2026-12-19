@@ -67,9 +67,10 @@ void main() {
     expect(find.byKey(const Key('profile-reminder-switch')), findsOneWidget);
     expect(find.byKey(const Key('profile-reminder-time')), findsOneWidget);
     expect(find.byKey(const Key('profile-wa-template')), findsOneWidget);
-    expect(find.byKey(const Key('profile-export-disabled')), findsOneWidget);
+    expect(find.byKey(const Key('profile-export')), findsOneWidget);
     expect(find.text('Cadangkan & Ekspor'), findsOneWidget);
-    expect(find.text('Segera'), findsOneWidget);
+    expect(find.text('Cadangkan dan ekspor data'), findsOneWidget);
+    expect(find.text('Segera'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('Agar pengingat andal'),

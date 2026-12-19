@@ -53,4 +53,16 @@
   static String formatIsoDateDisplay(String isoDate) {
     return formatDisplayDate(parseIsoDate(isoDate));
   }
+
+  /// Format ISO UTC (waktu cadangan) ke jam Asia/Jakarta.
+  static String formatIsoUtcDisplayWib(String isoUtc) {
+    final parsed = DateTime.parse(isoUtc).toUtc();
+    final wib = parsed.add(const Duration(hours: jakartaOffsetHours));
+    final d = wib.day.toString().padLeft(2, '0');
+    final m = wib.month.toString().padLeft(2, '0');
+    final y = wib.year.toString();
+    final h = wib.hour.toString().padLeft(2, '0');
+    final min = wib.minute.toString().padLeft(2, '0');
+    return '$d/$m/$y $h.$min WIB';
+  }
 }

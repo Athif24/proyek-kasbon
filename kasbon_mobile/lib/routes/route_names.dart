@@ -12,6 +12,7 @@ class RouteNames {
   static const String contactPicker = 'contact-picker';
   static const String debtSearch = 'debt-search';
   static const String waTemplateEditor = 'wa-template-editor';
+  static const String backupExport = 'backup-export';
 }
 
 class RoutePaths {
@@ -33,4 +34,5 @@ class RoutePaths {
   static const String contactPicker = '/kontak';
   static const String debtSearch = '/debts/search';
   static const String waTemplateEditor = '/profile/wa-template';
+  static const String backupExport = '/profile/backup-export';
 }

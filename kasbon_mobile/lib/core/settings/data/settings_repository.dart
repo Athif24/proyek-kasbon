@@ -40,6 +40,41 @@ class SettingsRepository {
         AppSettingKeys.waTemplateHutang,
         AppSettingDefaults.waTemplateHutang,
       ),
+      lastBackupAt: map[AppSettingKeys.lastBackupAt],
+    );
+  }
+
+  Future<void> setLastBackupAt(String isoUtc) =>
+      _set(AppSettingKeys.lastBackupAt, isoUtc);
+
+  /// Terapkan nilai pengingat & template dari berkas cadangan.
+  /// Dipakai oleh pemulihan setelah gabung data berhasil.
+  Future<void> applyFromBackup(AppSettingsData values) async {
+    final now = _nowIso();
+    await _dao.upsert(
+      AppSettingKeys.notificationsEnabled,
+      values.notificationsEnabled.toString(),
+      now,
+    );
+    await _dao.upsert(
+      AppSettingKeys.reminderHour,
+      values.reminderHour.toString(),
+      now,
+    );
+    await _dao.upsert(
+      AppSettingKeys.reminderMinute,
+      values.reminderMinute.toString(),
+      now,
+    );
+    await _dao.upsert(
+      AppSettingKeys.waTemplatePiutang,
+      values.waTemplatePiutang,
+      now,
+    );
+    await _dao.upsert(
+      AppSettingKeys.waTemplateHutang,
+      values.waTemplateHutang,
+      now,
     );
   }
 
