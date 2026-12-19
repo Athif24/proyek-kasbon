@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,9 +35,19 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 10),
-            const Text('Kasbon'),
+            const Flexible(
+              child: Text('Kasbon', overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
+        actions: [
+          IconButton(
+            key: const Key('home-notifications'),
+            tooltip: 'Notifikasi',
+            onPressed: () => context.pushNamed(RouteNames.notifications),
+            icon: const Icon(Icons.notifications_none),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
@@ -133,6 +143,8 @@ class _NavItem extends StatelessWidget {
                 label,
                 style: AppTextStyles.caption.copyWith(color: warna),
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

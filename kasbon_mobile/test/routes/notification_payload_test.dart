@@ -30,6 +30,9 @@ class FakeNotificationApi implements NotificationApi {
   Future<bool?> requestNotificationsPermissionOnce() async => true;
 
   @override
+  Future<bool?> areNotificationsEnabled() async => true;
+
+  @override
   Future<void> schedule(ReminderJadwal jadwal) async {}
 
   @override

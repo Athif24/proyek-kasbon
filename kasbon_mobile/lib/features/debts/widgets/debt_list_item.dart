@@ -70,33 +70,45 @@ class DebtListItem extends StatelessWidget {
                     Text(
                       'Jatuh tempo ${DateUtilsApp.formatIsoDateDisplay(item.debt.jatuhTempo)}',
                       style: AppTextStyles.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    MoneyUtils.formatRupiah(item.sisa),
-                    style: AppTextStyles.bodyMedium.copyWith(color: _warnaArah),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _warnaStatus,
-                      borderRadius: BorderRadius.circular(20),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      MoneyUtils.formatRupiah(item.sisa),
+                      style: AppTextStyles.displayAmount.copyWith(
+                        color: _warnaArah,
+                        fontSize: 16,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    child: Text(
-                      item.status.label,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.putih,
+                    const SizedBox(height: 4),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _warnaStatus,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        item.status.label,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.putih,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

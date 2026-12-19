@@ -1,12 +1,14 @@
-﻿import 'package:go_router/go_router.dart';
+import 'package:go_router/go_router.dart';
 
 import '../features/debts/screens/debt_detail_screen.dart';
 import '../features/debts/screens/debt_form_screen.dart';
 import '../features/debts/screens/debt_list_screen.dart';
 import '../features/debts/screens/contact_picker_screen.dart';
+import '../features/debts/screens/debt_search_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/notifications/screens/notification_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
+import '../features/profile/screens/wa_template_editor_screen.dart';
 import '../features/splash/screens/splash_screen.dart';
 import '../features/stats/screens/stats_screen.dart';
 import 'route_names.dart';
@@ -39,6 +41,11 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.splash}) {
         },
       ),
       GoRoute(
+        path: RoutePaths.debtSearch,
+        name: RouteNames.debtSearch,
+        builder: (context, state) => const DebtSearchScreen(),
+      ),
+      GoRoute(
         path: RoutePaths.debtDetail,
         name: RouteNames.debtDetail,
         builder: (context, state) {
@@ -65,6 +72,11 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.splash}) {
         path: RoutePaths.contactPicker,
         name: RouteNames.contactPicker,
         builder: (context, state) => const ContactPickerScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.waTemplateEditor,
+        name: RouteNames.waTemplateEditor,
+        builder: (context, state) => const WaTemplateEditorScreen(),
       ),
     ],
   );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/services/service_providers.dart';
+import '../../../core/settings/providers/settings_provider.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/services/whatsapp_api.dart';
 import '../../../models/enums/debt_direction.dart';
@@ -82,6 +83,7 @@ class DebtDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(debtDetailProvider(debtId));
     final riwayat = ref.watch(paymentHistoryProvider(debtId));
+    final settings = ref.watch(appSettingsProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -114,9 +116,13 @@ class DebtDetailScreen extends ConsumerWidget {
                           item.debt.nomorWa!.trim().isEmpty
                       ? null
                       : () {
-                          final pesan = item.debt.arah == DebtDirection.piutang
-                              ? WhatsappUtils.buildPesanPengingat(item)
-                              : null;
+                          final template = item.debt.arah == DebtDirection.piutang
+                              ? settings?.waTemplatePiutang
+                              : settings?.waTemplateHutang;
+                          final pesan = WhatsappUtils.buildPesan(
+                            item,
+                            template: template,
+                          );
                           _bukaWhatsapp(
                             context,
                             ref,

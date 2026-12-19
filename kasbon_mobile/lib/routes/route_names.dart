@@ -1,4 +1,4 @@
-﻿class RouteNames {
+class RouteNames {
   RouteNames._();
 
   static const String splash = 'splash';
@@ -10,6 +10,8 @@
   static const String notifications = 'notifications';
   static const String profile = 'profile';
   static const String contactPicker = 'contact-picker';
+  static const String debtSearch = 'debt-search';
+  static const String waTemplateEditor = 'wa-template-editor';
 }
 
 class RoutePaths {
@@ -29,4 +31,6 @@ class RoutePaths {
   static const String notifications = '/notifications';
   static const String profile = '/profile';
   static const String contactPicker = '/kontak';
+  static const String debtSearch = '/debts/search';
+  static const String waTemplateEditor = '/profile/wa-template';
 }

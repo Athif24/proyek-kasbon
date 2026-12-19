@@ -71,6 +71,17 @@ class NotificationService implements NotificationApi {
     );
   }
 
+  @override
+  Future<bool?> areNotificationsEnabled() async {
+    await initialize();
+    return amanMemanggil<bool?>(
+      () async => await _plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled(),
+    );
+  }
+
   NotificationDetails get _details => NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,

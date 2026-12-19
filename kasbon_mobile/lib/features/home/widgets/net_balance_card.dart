@@ -25,11 +25,16 @@ class NetBalanceCard extends StatelessWidget {
               style: AppTextStyles.label.copyWith(color: AppColors.abuMuda),
             ),
             const SizedBox(height: 4),
-            Text(
-              MoneyUtils.formatRupiah(summary.saldoBersih),
-              style: AppTextStyles.heading.copyWith(
-                color: AppColors.emas,
-                fontSize: 30,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                MoneyUtils.formatRupiah(summary.saldoBersih),
+                style: AppTextStyles.displayAmount.copyWith(
+                  color: AppColors.emas,
+                  fontSize: 30,
+                ),
+                maxLines: 1,
               ),
             ),
             const SizedBox(height: 16),
@@ -44,6 +49,7 @@ class NetBalanceCard extends StatelessWidget {
                     warna: AppColors.piutang,
                   ),
                 ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: _Rincian(
                     label: 'Hutang saya',
@@ -79,11 +85,21 @@ class _Rincian extends StatelessWidget {
         Text(
           label,
           style: AppTextStyles.label.copyWith(color: AppColors.abuMuda),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 4),
-        Text(
-          MoneyUtils.formatRupiah(nominal),
-          style: AppTextStyles.bodyMedium.copyWith(color: warna),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            MoneyUtils.formatRupiah(nominal),
+            style: AppTextStyles.displayAmount.copyWith(
+              color: warna,
+              fontSize: 18,
+            ),
+            maxLines: 1,
+          ),
         ),
       ],
     );

@@ -14,6 +14,10 @@ abstract class NotificationApi {
   /// null = tidak ada penjelasan (misalnya plugin belum tersedia di test).
   Future<bool?> requestNotificationsPermissionOnce();
 
+  /// Mengecek status izin notifikasi saat ini (tanpa meminta ulang).
+  /// null = tidak dapat ditentukan.
+  Future<bool?> areNotificationsEnabled();
+
   Future<void> schedule(ReminderJadwal jadwal);
 
   Future<void> cancelDebt(String debtId);

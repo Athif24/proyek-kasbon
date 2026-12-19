@@ -25,13 +25,21 @@ class DebtProgressCard extends StatelessWidget {
         children: [
           Text('Sisa', style: AppTextStyles.label),
           const SizedBox(height: 4),
-          Text(
-            MoneyUtils.formatRupiah(item.sisa),
-            style: AppTextStyles.heading.copyWith(color: warna, fontSize: 28),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              MoneyUtils.formatRupiah(item.sisa),
+              style: AppTextStyles.displayAmount.copyWith(
+                color: warna,
+                fontSize: 28,
+              ),
+              maxLines: 1,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Total ${MoneyUtils.formatRupiah(item.debt.nominalTotal)} • '
+            'Total ${MoneyUtils.formatRupiah(item.debt.nominalTotal)} ? '
             'Sudah dibayar ${MoneyUtils.formatRupiah(item.totalBayar)}',
             style: AppTextStyles.caption,
           ),
@@ -46,11 +54,21 @@ class DebtProgressCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Jatuh tempo ${DateUtilsApp.formatIsoDateDisplay(item.debt.jatuhTempo)}',
-                style: AppTextStyles.body,
+              Expanded(
+                child: Text(
+                  'Jatuh tempo ${DateUtilsApp.formatIsoDateDisplay(item.debt.jatuhTempo)}',
+                  style: AppTextStyles.body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              Text(item.status.label, style: AppTextStyles.bodyMedium),
+              const SizedBox(width: 8),
+              Text(
+                item.status.label,
+                style: AppTextStyles.bodyMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ],

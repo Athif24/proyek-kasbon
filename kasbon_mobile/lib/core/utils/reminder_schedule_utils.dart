@@ -1,20 +1,24 @@
-import 'package:timezone/timezone.dart' as tz;
+﻿import 'package:timezone/timezone.dart' as tz;
 
 import '../../models/debt_with_payments.dart';
 import '../../models/enums/reminder_kind.dart';
 import '../../models/reminder_jadwal.dart';
 import '../services/notification_api.dart';
+import '../settings/app_settings.dart';
 import 'date_utils.dart';
 import 'money_utils.dart';
 
 /// Membuat jadwal pengingat murni (tanpa plugin) untuk satu catatan.
 ///
-/// Yang dijadwalkan hanya catatan aktif, sisa > 0, dan waktu masih di depan
-/// [now]. Jam pengingat tetap 09.00 sesuai zona [now].
+/// Yang dijadwalkan hanya saat notifikasi aktif, catatan aktif, sisa > 0,
+/// dan waktu masih di depan [now]. Jam pengingat dibaca dari [settings].
 List<ReminderJadwal> buildReminderJadwal(
   DebtWithPayments item,
-  tz.TZDateTime now,
-) {
+  tz.TZDateTime now, {
+  AppSettingsData? settings,
+}) {
+  final cfg = settings ?? AppSettingsData.defaults();
+  if (!cfg.notificationsEnabled) return const <ReminderJadwal>[];
   if (item.debt.deletedAt != null || item.sisa <= 0) {
     return const <ReminderJadwal>[];
   }
@@ -37,7 +41,8 @@ List<ReminderJadwal> buildReminderJadwal(
       jatuhTempo.year,
       jatuhTempo.month,
       jatuhTempo.day - jenis.hariSebelum,
-      9,
+      cfg.reminderHour,
+      cfg.reminderMinute,
     );
     if (!waktu.isAfter(now)) continue;
 

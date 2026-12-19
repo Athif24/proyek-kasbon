@@ -1,7 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:kasbon_mobile/core/settings/app_settings.dart';
 import 'package:kasbon_mobile/core/utils/reminder_schedule_utils.dart';
 import 'package:kasbon_mobile/models/debt.dart';
 import 'package:kasbon_mobile/models/debt_with_payments.dart';
@@ -53,7 +54,7 @@ void main() {
     );
   }
 
-  test('hanya menjadwalkan pengingat futuro pukul 09.00 WIB', () {
+  test('hanya menjadwalkan pengingat futuro pukul default 09.00 WIB', () {
     final jadwal = buildReminderJadwal(item(), now);
 
     expect(jadwal, hasLength(2));
@@ -65,6 +66,30 @@ void main() {
       expect(j.isi, contains('Budi'));
       expect(j.isi, contains('Rp 100.000'));
     }
+  });
+
+  test('memakai jam pengingat dari settings', () {
+    final jadwal = buildReminderJadwal(
+      item(),
+      now,
+      settings: AppSettingsData.defaults().copyWith(
+        reminderHour: 20,
+        reminderMinute: 30,
+      ),
+    );
+    // H-3 (18 Des 20:30) masih futuro terhadap now (18 Des 10:00), jadi ikut.
+    expect(jadwal.map((e) => e.jenis.label), ['H-3', 'H-1', 'Hari H']);
+    expect(jadwal.first.waktu.hour, 20);
+    expect(jadwal.first.waktu.minute, 30);
+  });
+
+  test('mengembalikan kosong saat notifikasi dimatikan', () {
+    final jadwal = buildReminderJadwal(
+      item(),
+      now,
+      settings: AppSettingsData.defaults().copyWith(notificationsEnabled: false),
+    );
+    expect(jadwal, isEmpty);
   });
 
   test('tidak menjadwalkan catatan lunas atau sudah dihapus', () {

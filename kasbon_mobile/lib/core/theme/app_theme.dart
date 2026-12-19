@@ -25,7 +25,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.krem,
-      fontFamily: AppTextStyles.fontFamily,
+      fontFamily: AppTextStyles.bodyFontFamily,
       textTheme: const TextTheme(
         headlineMedium: AppTextStyles.heading,
         titleLarge: AppTextStyles.title,
@@ -39,7 +39,7 @@ class AppTheme {
         foregroundColor: AppColors.arang,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextStyles.title,
+        titleTextStyle: AppTextStyles.displayTitle,
       ),
       cardTheme: CardThemeData(
         color: AppColors.putih,

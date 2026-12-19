@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:kasbon_mobile/core/database/app_database.dart';
 import 'package:kasbon_mobile/core/services/notification_api.dart';
 import 'package:kasbon_mobile/core/services/reminder_scheduler.dart';
+import 'package:kasbon_mobile/core/settings/data/settings_repository.dart';
 import 'package:kasbon_mobile/features/debts/data/debt_repository.dart';
 import 'package:kasbon_mobile/features/debts/data/payment_repository.dart';
 import 'package:kasbon_mobile/models/debt_input.dart';
@@ -28,6 +29,9 @@ class RecordingNotificationApi implements NotificationApi {
 
   @override
   Future<bool?> requestNotificationsPermissionOnce() async => true;
+
+  @override
+  Future<bool?> areNotificationsEnabled() async => true;
 
   @override
   Future<void> schedule(ReminderJadwal jadwal) async {
@@ -62,12 +66,14 @@ void main() {
     late DebtRepository repo;
     late RecordingNotificationApi api;
     late ReminderScheduler scheduler;
+    late SettingsRepository settings;
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
       repo = DebtRepository(db, PaymentRepository(db));
       api = RecordingNotificationApi();
-      scheduler = ReminderScheduler(repo, api);
+      settings = SettingsRepository(db);
+      scheduler = ReminderScheduler(repo, api, settings);
     });
 
     tearDown(() async {
@@ -157,6 +163,66 @@ void main() {
       expect(api.scheduled.map((j) => j.jenis), contains(ReminderKind.h0));
       expect(api.canceledIds, isNot(contains(notificationId(id, ReminderKind.h1))));
       expect(api.canceledIds, contains(notificationId(id, ReminderKind.h3)));
+    });
+
+    test('saat pengingat dimatikan, reschedule membatalkan per slot tanpa cancelAll',
+        () async {
+      final now = tz.TZDateTime(lokasi, 2026, 12, 18, 8, 0);
+      final id = await repo.addDebt(
+        DebtInput(
+          arah: DebtDirection.piutang,
+          nama: 'D',
+          nomorWa: '',
+          nominalTotal: 10000,
+          tanggalPinjam: DateTime(2026, 12, 1),
+          jatuhTempo: DateTime(2026, 12, 20),
+          catatan: '',
+          pengingatH3: true,
+          pengingatH1: true,
+          pengingatH0: true,
+        ),
+      );
+      await settings.setNotificationsEnabled(false);
+
+      await scheduler.rescheduleDebt(id, now: now);
+
+      expect(api.cancelAllCount, 0);
+      expect(api.scheduled, isEmpty);
+      expect(
+        api.canceledIds,
+        containsAll(<int>[
+          notificationId(id, ReminderKind.h3),
+          notificationId(id, ReminderKind.h1),
+          notificationId(id, ReminderKind.h0),
+        ]),
+      );
+    });
+
+    test('saat jam pengingat berubah, rescheduleAll menjadwalkan ulang dengan jam baru tanpa cancelAll',
+        () async {
+      final now = tz.TZDateTime(lokasi, 2026, 12, 18, 8, 0);
+      final id = await repo.addDebt(
+        DebtInput(
+          arah: DebtDirection.piutang,
+          nama: 'E',
+          nomorWa: '',
+          nominalTotal: 10000,
+          tanggalPinjam: DateTime(2026, 12, 1),
+          jatuhTempo: DateTime(2026, 12, 20),
+          catatan: '',
+          pengingatH3: true,
+          pengingatH1: true,
+          pengingatH0: true,
+        ),
+      );
+
+      await settings.setReminderTime(hour: 20, minute: 30);
+      await scheduler.rescheduleAll(now: now);
+
+      expect(api.cancelAllCount, 0);
+      final scheduledFor = api.scheduled.where((j) => j.debtId == id).toList();
+      expect(scheduledFor, isNotEmpty);
+      expect(scheduledFor.every((j) => j.waktu.hour == 20 && j.waktu.minute == 30), isTrue);
     });
   });
 }

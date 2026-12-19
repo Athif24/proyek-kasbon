@@ -61,3 +61,14 @@ class DebtListNotifier
     );
   }
 }
+
+/// Semua catatan aktif (belum lunas + lunas + terlambat) untuk satu arah.
+/// Dipakai pencarian/notifikasi yang perlu cakupan penuh.
+final allDebtsByDirectionProvider = FutureProvider.family<
+    List<DebtWithPayments>, DebtDirection>((ref, arah) async {
+  final repo = ref.watch(debtRepositoryProvider);
+  // Ambil semua: gabungkan belumLunas + lunas (mencakup terlambat juga di belumLunas).
+  final belum = await repo.getDebts(arah: arah, filter: DebtFilter.belumLunas);
+  final lunas = await repo.getDebts(arah: arah, filter: DebtFilter.lunas);
+  return [...belum, ...lunas];
+});

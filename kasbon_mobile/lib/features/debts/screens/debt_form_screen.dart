@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/services/contact_api.dart';
+import '../../../core/settings/app_settings.dart';
+import '../../../core/settings/providers/settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_utils.dart';
@@ -210,7 +212,7 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Pengingat dijadwalkan pukul 09.00 WIB (H-3, H-1, dan Hari H).',
+          'Pengingat dijadwalkan pukul ${ (ref.watch(appSettingsProvider).valueOrNull ?? AppSettingsData.defaults()).reminderTimeLabel.replaceAll(':', '.') } WIB (H-3, H-1, dan Hari H).',
           style: AppTextStyles.caption,
         ),
         if (state.errorMessage != null) ...[
