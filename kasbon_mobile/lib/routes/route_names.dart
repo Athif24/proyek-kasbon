@@ -9,10 +9,16 @@
   static const String stats = 'stats';
   static const String notifications = 'notifications';
   static const String profile = 'profile';
+  static const String contactPicker = 'contact-picker';
 }
 
 class RoutePaths {
   RoutePaths._();
+
+  /// Path nyata untuk Detail. Jangan menggabungkan [debtDetail]
+  /// (yang berupa template ':id') dengan payload secara manual.
+  static String debtDetailPath(String id) =>
+      '$debts/${Uri.encodeComponent(id)}';
 
   static const String splash = '/splash';
   static const String home = '/';
@@ -22,4 +28,5 @@ class RoutePaths {
   static const String stats = '/stats';
   static const String notifications = '/notifications';
   static const String profile = '/profile';
+  static const String contactPicker = '/kontak';
 }

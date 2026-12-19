@@ -24,7 +24,7 @@ class UpcomingDueList extends StatelessWidget {
         for (final item in items)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            onTap: () => context.goNamed(
+            onTap: () => context.pushNamed(
               RouteNames.debtDetail,
               pathParameters: {'id': item.debt.id},
             ),

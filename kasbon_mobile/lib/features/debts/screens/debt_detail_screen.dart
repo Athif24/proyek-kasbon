@@ -2,6 +2,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/services/service_providers.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/services/whatsapp_api.dart';
+import '../../../models/enums/debt_direction.dart';
 import '../../../routes/route_names.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/loading_indicator.dart';
@@ -24,7 +28,7 @@ class DebtDetailScreen extends ConsumerWidget {
     String value,
   ) async {
     if (value == 'edit') {
-      context.goNamed(
+      context.pushNamed(
         RouteNames.debtForm,
         queryParameters: {'id': debtId},
       );
@@ -53,8 +57,24 @@ class DebtDetailScreen extends ConsumerWidget {
       );
       if (ok == true && context.mounted) {
         await ref.read(debtDetailProvider(debtId).notifier).hapus();
-        if (context.mounted) context.go(RoutePaths.debts);
+        if (context.mounted) context.pop();
       }
+    }
+  }
+
+  Future<void> _bukaWhatsapp(
+    BuildContext context,
+    WidgetRef ref,
+    String nomor, {
+    String? pesan,
+  }) async {
+    final berhasil = await ref
+        .read(whatsappServiceProvider)
+        .buka(nomor, pesan: pesan);
+    if (!berhasil && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('WhatsApp tidak dapat dibuka')),
+      );
     }
   }
 
@@ -87,6 +107,33 @@ class DebtDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: [
                 DebtProgressCard(item: item),
+                const SizedBox(height: 16),
+                _TombolWhatsapp(
+                  arah: item.debt.arah,
+                  onTekan: item.debt.nomorWa == null ||
+                          item.debt.nomorWa!.trim().isEmpty
+                      ? null
+                      : () {
+                          final pesan = item.debt.arah == DebtDirection.piutang
+                              ? WhatsappUtils.buildPesanPengingat(item)
+                              : null;
+                          _bukaWhatsapp(
+                            context,
+                            ref,
+                            item.debt.nomorWa!,
+                            pesan: pesan,
+                          );
+                        },
+                ),
+                if (item.debt.nomorWa == null ||
+                    item.debt.nomorWa!.trim().isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Nomor WhatsApp belum diisi.',
+                      style: AppTextStyles.caption,
+                    ),
+                  ),
                 const SizedBox(height: 24),
                 const SectionTitle(title: 'Riwayat pembayaran'),
                 const SizedBox(height: 8),
@@ -123,6 +170,29 @@ class DebtDetailScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TombolWhatsapp extends StatelessWidget {
+  const _TombolWhatsapp({
+    required this.arah,
+    required this.onTekan,
+  });
+
+  final DebtDirection arah;
+  final VoidCallback? onTekan;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = arah == DebtDirection.piutang
+        ? 'Kirim pengingat via WhatsApp'
+        : 'Hubungi via WhatsApp';
+    return AppButton(
+      key: const Key('detail-whatsapp'),
+      label: label,
+      isOutlined: true,
+      onPressed: onTekan,
     );
   }
 }

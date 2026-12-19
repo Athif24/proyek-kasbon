@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/services/contact_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_utils.dart';
@@ -22,7 +23,18 @@ class DebtFormScreen extends ConsumerStatefulWidget {
 }
 
 class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
+  final _namaController = TextEditingController();
+  final _nomorController = TextEditingController();
+  bool _controllersDisiapkan = false;
+
   String get _arg => widget.debtId ?? '';
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _nomorController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +57,12 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
   }
 
   Widget _buildForm(BuildContext context, WidgetRef ref, DebtFormState state) {
+    if (!_controllersDisiapkan) {
+      _namaController.text = state.nama;
+      _nomorController.text = state.nomorWa;
+      _controllersDisiapkan = true;
+    }
+
     final notifier = ref.read(debtFormProvider(_arg).notifier);
     final warna = state.arah == DebtDirection.piutang
         ? AppColors.piutang
@@ -92,19 +110,44 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
           onChanged: notifier.setNominal,
         ),
         const SizedBox(height: 16),
-        TextFormField(
-          key: const Key('form-nama'),
-          initialValue: state.nama,
-          decoration: InputDecoration(
-            labelText: 'Nama',
-            errorText: state.fieldErrors['nama'],
-          ),
-          onChanged: notifier.setNama,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextFormField(
+                key: const Key('form-nama'),
+                controller: _namaController,
+                decoration: InputDecoration(
+                  labelText: 'Nama',
+                  errorText: state.fieldErrors['nama'],
+                ),
+                onChanged: notifier.setNama,
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 56,
+              child: OutlinedButton(
+                key: const Key('form-kontak'),
+                onPressed: () async {
+                  final hasil = await context.push<ContactInfo>(
+                    RoutePaths.contactPicker,
+                  );
+                  if (hasil == null || !context.mounted) return;
+                  _namaController.text = hasil.nama;
+                  _nomorController.text = hasil.nomor;
+                  notifier.setNama(hasil.nama);
+                  notifier.setNomorWa(hasil.nomor);
+                },
+                child: const Text('Kontak'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         TextFormField(
           key: const Key('form-nomor-wa'),
-          initialValue: state.nomorWa,
+          controller: _nomorController,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(
             labelText: 'Nomor WhatsApp (opsional)',
@@ -167,7 +210,7 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Pengingat hanya disimpan, belum dijadwalkan.',
+          'Pengingat dijadwalkan pukul 09.00 WIB (H-3, H-1, dan Hari H).',
           style: AppTextStyles.caption,
         ),
         if (state.errorMessage != null) ...[
@@ -187,10 +230,24 @@ class _DebtFormScreenState extends ConsumerState<DebtFormScreen> {
               : () async {
                   final id = await notifier.submit();
                   if (id == null || !context.mounted) return;
-                  context.goNamed(
-                    RouteNames.debtDetail,
-                    pathParameters: {'id': id},
-                  );
+                  final ditolak = ref.read(debtFormProvider(_arg)).value
+                          ?.notifikasiDitolak ==
+                      true;
+                  if (ditolak) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Izin notifikasi ditolak. Pengingat tidak akan tampil.',
+                        ),
+                      ),
+                    );
+                  }
+                  // Buang state form yang sudah dipakai agar pembukaan
+                  // berikutnya (Tambah/Edit) selalu mulai dari data terbaru.
+                  ref.invalidate(debtFormProvider(_arg));
+                  // Provider submit sudah meng-invalidasi daftar dan Beranda,
+                  // jadi layar sebelumnya langsung ter-refresh setelah pop.
+                  context.pop();
                 },
         ),
       ],

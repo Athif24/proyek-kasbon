@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/service_providers.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../models/debt_input.dart';
@@ -22,6 +23,7 @@ class DebtFormState {
     this.pengingatH1 = true,
     this.pengingatH0 = true,
     this.isSaving = false,
+    this.notifikasiDitolak = false,
     this.errorMessage,
     this.fieldErrors = const <String, String>{},
   });
@@ -37,6 +39,7 @@ class DebtFormState {
   final bool pengingatH1;
   final bool pengingatH0;
   final bool isSaving;
+  final bool notifikasiDitolak;
   final String? errorMessage;
   final Map<String, String> fieldErrors;
 
@@ -52,6 +55,7 @@ class DebtFormState {
     bool? pengingatH1,
     bool? pengingatH0,
     bool? isSaving,
+    bool? notifikasiDitolak,
     String? errorMessage,
     Map<String, String>? fieldErrors,
   }) {
@@ -67,6 +71,7 @@ class DebtFormState {
       pengingatH1: pengingatH1 ?? this.pengingatH1,
       pengingatH0: pengingatH0 ?? this.pengingatH0,
       isSaving: isSaving ?? this.isSaving,
+      notifikasiDitolak: notifikasiDitolak ?? this.notifikasiDitolak,
       errorMessage: errorMessage,
       fieldErrors: fieldErrors ?? this.fieldErrors,
     );
@@ -170,7 +175,12 @@ class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
     );
 
     state = AsyncData(
-      current.copyWith(isSaving: true, errorMessage: null, fieldErrors: const {}),
+      current.copyWith(
+        isSaving: true,
+        notifikasiDitolak: false,
+        errorMessage: null,
+        fieldErrors: const {},
+      ),
     );
 
     try {
@@ -187,7 +197,20 @@ class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
       ref.invalidate(debtListProvider);
       ref.invalidate(homeSummaryProvider);
       ref.invalidate(upcomingDueProvider);
-      state = AsyncData(current.copyWith(isSaving: false));
+
+      final adaPengingat = input.pengingatH3 ||
+          input.pengingatH1 ||
+          input.pengingatH0;
+      final ditolak = adaPengingat &&
+          (await ref
+                  .read(notificationServiceProvider)
+                  .requestNotificationsPermissionOnce() ==
+              false);
+
+      await ref.read(reminderSchedulerProvider).rescheduleDebt(id);
+      state = AsyncData(
+        current.copyWith(isSaving: false, notifikasiDitolak: ditolak),
+      );
       return id;
     } catch (_) {
       state = AsyncData(

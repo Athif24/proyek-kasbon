@@ -12,6 +12,10 @@ void main() {
       expect(PhoneUtils.normalizeTo62('0812-3456-7890'), '6281234567890');
     });
 
+    test('menghapus spasi dan tanda hubung', () {
+      expect(PhoneUtils.normalizeTo62('0812 3456-7890'), '6281234567890');
+    });
+
     test('mengubah +62 menjadi 62', () {
       expect(PhoneUtils.normalizeTo62('+6281234567890'), '6281234567890');
     });

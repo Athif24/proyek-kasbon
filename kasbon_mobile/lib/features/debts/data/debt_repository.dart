@@ -98,6 +98,11 @@ class DebtRepository {
     return null;
   }
 
+  /// Semua catatan belum dihapus, dipakai untuk menyusun ulang jadwal notifikasi.
+  Future<List<DebtWithPayments>> getAllActive({DateTime? today}) {
+    return _loadActive(today: today);
+  }
+
   Future<List<Payment>> getPayments(String debtId) {
     return _paymentRepository.getByDebtId(debtId);
   }

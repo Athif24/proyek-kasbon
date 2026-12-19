@@ -3,6 +3,7 @@
 import '../features/debts/screens/debt_detail_screen.dart';
 import '../features/debts/screens/debt_form_screen.dart';
 import '../features/debts/screens/debt_list_screen.dart';
+import '../features/debts/screens/contact_picker_screen.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/notifications/screens/notification_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
@@ -59,6 +60,11 @@ GoRouter createAppRouter({String initialLocation = RoutePaths.splash}) {
         path: RoutePaths.profile,
         name: RouteNames.profile,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: RoutePaths.contactPicker,
+        name: RouteNames.contactPicker,
+        builder: (context, state) => const ContactPickerScreen(),
       ),
     ],
   );

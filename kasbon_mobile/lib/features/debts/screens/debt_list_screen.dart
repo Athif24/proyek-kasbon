@@ -38,7 +38,7 @@ class DebtListScreen extends StatelessWidget {
         ),
         floatingActionButton: FloatingActionButton(
           heroTag: 'tambah-dari-daftar',
-          onPressed: () => context.go(RoutePaths.debtForm),
+          onPressed: () => context.push(RoutePaths.debtForm),
           backgroundColor: AppColors.emas,
           foregroundColor: AppColors.arang,
           child: const Icon(Icons.add),
@@ -83,7 +83,7 @@ class _DebtListTabState extends ConsumerState<_DebtListTab> {
                   action: AppButton(
                     label: 'Tambah catatan',
                     fullWidth: false,
-                    onPressed: () => context.go(RoutePaths.debtForm),
+                    onPressed: () => context.push(RoutePaths.debtForm),
                   ),
                 );
               }

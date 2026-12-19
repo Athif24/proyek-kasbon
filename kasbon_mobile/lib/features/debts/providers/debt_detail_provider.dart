@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/service_providers.dart';
 import '../../../models/debt_with_payments.dart';
 import '../../home/providers/home_provider.dart';
 import 'debt_list_provider.dart';
@@ -26,7 +27,8 @@ class DebtDetailNotifier
 
   Future<void> hapus() async {
     await ref.read(debtRepositoryProvider).softDeleteDebt(_id);
-    ref.invalidate(debtDetailProvider(_id));
+    await ref.read(reminderSchedulerProvider).rescheduleDebt(_id);
+    state = const AsyncData(null);
     ref.invalidate(debtListProvider);
     ref.invalidate(homeSummaryProvider);
     ref.invalidate(upcomingDueProvider);

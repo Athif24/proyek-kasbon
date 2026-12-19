@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/service_providers.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../models/payment.dart';
@@ -65,6 +66,7 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
             nominal: nominal,
             tanggal: DateUtilsApp.toIsoDate(DateUtilsApp.todayJakarta()),
           );
+      await ref.read(reminderSchedulerProvider).rescheduleDebt(debtId);
       _invalidasi(debtId);
       state = const PaymentActionState();
       return true;
@@ -78,6 +80,7 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
     state = const PaymentActionState(isSaving: true);
     try {
       await ref.read(debtRepositoryProvider).markAsPaid(debtId);
+      await ref.read(reminderSchedulerProvider).rescheduleDebt(debtId);
       _invalidasi(debtId);
       state = const PaymentActionState();
       return true;

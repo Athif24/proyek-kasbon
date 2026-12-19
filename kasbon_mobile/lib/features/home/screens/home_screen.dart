@@ -61,7 +61,7 @@ class HomeScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'tambah-catatan',
-        onPressed: () => context.go(RoutePaths.debtForm),
+        onPressed: () => context.push(RoutePaths.debtForm),
         backgroundColor: AppColors.emas,
         foregroundColor: AppColors.arang,
         child: const Icon(Icons.add),

@@ -40,7 +40,7 @@ class DebtListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      onTap: () => context.goNamed(
+      onTap: () => context.pushNamed(
         RouteNames.debtDetail,
         pathParameters: {'id': item.debt.id},
       ),

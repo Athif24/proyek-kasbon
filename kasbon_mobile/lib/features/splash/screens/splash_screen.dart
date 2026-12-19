@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/asset_paths.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../routes/route_names.dart';
@@ -35,6 +36,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     try {
       // Query sederhana untuk memastikan database benar-benar terbuka.
       await ref.read(databaseProvider).customSelect('SELECT 1 AS hasil').get();
+      await ref.read(notificationServiceProvider).initialize();
+      await ref.read(reminderSchedulerProvider).rescheduleAll();
       // Splash minimal tampil sekitar 1 detik.
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
