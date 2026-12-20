@@ -48,6 +48,48 @@ vc dev
 
 Migrasi memakai tabel `schema_migrations`, jadi aman dijalankan ulang.
 
+## Deploy ke Vercel
+
+- **Root Directory:** `kasbon-be`.
+- **Framework Preset:** Hono terdeteksi otomatis dari `src/index.ts` yang mengekspor app sebagai _default export_. Build command dan output directory tidak perlu di-set, dan `vercel.json` tidak diperlukan.
+- **Runtime:** Node.js 22.x (lihat `engines.node` di `package.json`).
+- `src/dev.ts` dan `scripts/` tidak diimpor oleh `src/index.ts`, sehingga tidak ikut ter-bundle saat build.
+
+Variabel lingkungan wajib (di Vercel: _Project → Settings → Environment Variables_):
+
+| Variabel | Batas | Fungsi |
+| --- | --- | --- |
+| `DATABASE_URL` | wajib, tidak kosong | Connection string database produksi |
+| `JWT_ACCESS_SECRET` | minimal 32 karakter | Secret penandatangan access token |
+| `JWT_REFRESH_SECRET` | minimal 32 karakter | Secret penandatangan refresh token |
+| `ADMIN_SECRET` | minimal 32 karakter | Secret untuk header `X-Admin-Secret` |
+| `INVITE_CODE` | minimal 8 karakter | Kode undangan registrasi |
+
+Semua batas tersebut diverifikasi oleh `validateEnv()` saat modul dimuat. Nilai rahasia tidak disimpan di repo; `.env.example` hanya berisi nama variabel.
+
+### Migrasi ke database produksi
+
+Migrasi dijalankan manual, bukan otomatis saat deploy. Setel variabel **di sesi terminal saja** (jangan mengubah atau membuat `.env`), lalu jalankan migrasi dari folder `kasbon-be`:
+
+```powershell
+$env:DATABASE_URL = '<connection-string-produksi>'
+$env:JWT_ACCESS_SECRET = '<secret produksi, minimal 32 karakter>'
+$env:JWT_REFRESH_SECRET = '<secret produksi, minimal 32 karakter>'
+$env:ADMIN_SECRET = '<secret produksi, minimal 32 karakter>'
+$env:INVITE_CODE = '<kode produksi, minimal 8 karakter>'
+npm run migrate
+```
+
+`DATABASE_URL` menentukan database target. Kelima variabel perlu diset di sesi yang sama karena `validateEnv()` memeriksa semuanya; hal ini juga berlaku bila sesi tersebut tidak memuat `.env`. Migrasi idempoten lewat tabel `schema_migrations`, jadi aman diulang.
+
+### Memeriksa hasil deploy
+
+```bash
+curl https://<domain-vercel>/health
+```
+
+Respons sukses adalah `{"status":"ok"}` dengan HTTP 200. Karena `src/index.ts` memvalidasi env saat modul dimuat, status 200 juga menandakan kelima variabel terbaca; bila ada yang kurang atau terlalu pendek, request gagal sebelum handler `/health` berjalan.
+
 ## Batas, toleransi, dan retensi
 
 - Rate limit per 15 menit, dihitung per email **dan** per IP: registrasi 10, login 5, admin reset 10. Login yang gagal ke-6 ditolak dengan kode `RATE_LIMITED`. IP dibaca dari `x-real-ip` (atau elemen terakhir `x-forwarded-for`).
