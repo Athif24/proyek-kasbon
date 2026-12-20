@@ -10,6 +10,7 @@ class UiField extends StatelessWidget {
     this.label,
     this.hint,
     this.controller,
+    this.initialValue,
     this.focusNode,
     this.onChanged,
     this.keyboardType,
@@ -23,6 +24,7 @@ class UiField extends StatelessWidget {
   final String? label;
   final String? hint;
   final TextEditingController? controller;
+  final String? initialValue;
   final FocusNode? focusNode;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
@@ -45,33 +47,36 @@ class UiField extends StatelessWidget {
       children: [
         if (label != null) ...[
           Text(label!, style: AppTypography.fieldLabel),
-          const SizedBox(height: AppDimens.tinyGap),
+          const SizedBox(height: 6),
         ],
-        SizedBox(
-          height: AppDimens.fieldHeight,
-          child: TextField(
-            controller: controller,
-            focusNode: focusNode,
-            onChanged: onChanged,
-            keyboardType: keyboardType,
-            textInputAction: textInputAction,
-            obscureText: obscureText,
-            style: AppTypography.fieldContent,
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: AppTypography.secondary,
-              filled: true,
-              fillColor: fillColor ?? AppColors.putih,
-              border: border,
-              enabledBorder: border,
-              focusedBorder: border,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.fieldPaddingHorizontal,
-              ),
-              isDense: true,
-              prefixIcon: prefixIcon,
-              suffixIcon: suffixIcon,
+        TextFormField(
+          controller: controller,
+          initialValue: controller == null ? initialValue : null,
+          focusNode: focusNode,
+          onChanged: onChanged,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          obscureText: obscureText,
+          style: AppTypography.fieldContent,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: AppTypography.fieldContent.copyWith(
+              color: AppColors.teksSekunder.withValues(alpha: 0.8),
             ),
+            filled: true,
+            fillColor: fillColor ?? AppColors.krem,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimens.fieldPaddingHorizontal,
+              vertical: 14,
+            ),
+            border: border,
+            enabledBorder: border,
+            focusedBorder: border,
+            prefixIcon: prefixIcon,
+            suffixIcon: suffixIcon,
+            suffixIconColor: AppColors.teksSekunder,
+            prefixIconColor: AppColors.teksSekunder,
           ),
         ),
       ],

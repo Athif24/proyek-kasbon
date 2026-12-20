@@ -60,6 +60,7 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
   }
 
   Future<bool> catatPembayaran(String debtId, int nominal) async {
+    if (state.isSaving) return false;
     state = const PaymentActionState(isSaving: true);
     try {
       await ref.read(paymentRepositoryProvider).addPayment(
@@ -77,6 +78,7 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
   }
 
   Future<bool> tandaiLunas(String debtId) async {
+    if (state.isSaving) return false;
     state = const PaymentActionState(isSaving: true);
     try {
       await ref.read(debtRepositoryProvider).markAsPaid(debtId);

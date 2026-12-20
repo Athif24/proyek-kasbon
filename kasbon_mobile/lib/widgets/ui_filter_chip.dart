@@ -23,34 +23,38 @@ class UiFilterChip extends StatelessWidget {
         button: true,
         selected: selected,
         label: label,
-        child: GestureDetector(
-          onTap: () => onSelected(true),
-          child: Container(
-            height: AppDimens.filterChipHeight,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimens.filterChipPaddingHorizontal,
-            ),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.emas : AppColors.putih,
-              borderRadius: BorderRadius.circular(AppDimens.pillRadius),
-              border: selected
-                  ? null
-                  : Border.all(
-                      color: AppColors.garis,
-                      width: AppDimens.borderWidth,
-                    ),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                label,
-                style: AppTypography.secondary.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? AppColors.arang : AppColors.teksSekunder,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppDimens.pillRadius),
+            onTap: () => onSelected(!selected),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: AppDimens.touchTarget),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimens.filterChipPaddingHorizontal,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.emas : AppColors.putih,
+                borderRadius: BorderRadius.circular(AppDimens.pillRadius),
+                border: selected
+                    ? null
+                    : Border.all(
+                        color: AppColors.garis,
+                        width: AppDimens.borderWidth,
+                      ),
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: AppTypography.secondary.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? AppColors.arang : AppColors.teksSekunder,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
               ),
             ),
           ),

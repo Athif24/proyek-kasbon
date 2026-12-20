@@ -49,13 +49,13 @@ void main() {
 
     await tester.tap(find.text('Budi'));
     await tester.pumpAndSettle();
-    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
     expect(router.state.uri.path, RoutePaths.debtDetailPath(id));
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.bySemanticsLabel('Kembali'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Detail catatan'), findsNothing);
+    expect(find.text('Catat pembayaran'), findsNothing);
     expect(router.state.uri.path, RoutePaths.home);
 
     await db.close();
@@ -75,18 +75,19 @@ void main() {
     await tester.pumpAndSettle();
     router.push(RoutePaths.debtDetailPath(id));
     await tester.pumpAndSettle();
-    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.bySemanticsLabel('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit'));
+    await tester.tap(find.text('Edit catatan'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit catatan'), findsOneWidget);
+    expect(find.text('Ubah catatan'), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    // Form Tambah/Edit memakai tombol Tutup (bukan Kembali).
+    await tester.tap(find.bySemanticsLabel('Tutup'));
     await tester.pumpAndSettle();
-    expect(find.text('Detail catatan'), findsOneWidget);
-    expect(find.text('Edit catatan'), findsNothing);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
+    expect(find.text('Ubah catatan'), findsNothing);
 
     await db.close();
   });
@@ -105,17 +106,17 @@ void main() {
     await tester.pumpAndSettle();
     router.push(RoutePaths.debtDetailPath(id));
     await tester.pumpAndSettle();
-    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
 
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus catatan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
-    await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Detail catatan'), findsNothing);
+    expect(find.text('Catat pembayaran'), findsNothing);
     expect(find.text('Budi'), findsNothing);
 
     await db.close();
@@ -200,7 +201,7 @@ void main() {
     await tester.tap(find.byKey(const Key('shell-fab-tambah')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah catatan'), findsOneWidget);
+    expect(find.text('Catatan baru'), findsOneWidget);
     expect(find.byKey(const Key('shell-fab-tambah')), findsNothing);
     expect(router.state.uri.path, RoutePaths.debtForm);
 

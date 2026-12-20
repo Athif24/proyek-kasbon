@@ -93,10 +93,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Page Not Found'), findsNothing);
-    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
 
     // Detail di-push di atas Beranda, jadi Back harus kembali ke Beranda.
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.bySemanticsLabel('Kembali'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -139,9 +139,9 @@ void main() {
     notifikasi.tapPayload.value = id;
     await tester.pumpAndSettle();
     expect(router.state.uri.path, RoutePaths.debtDetailPath(id));
-    expect(find.text('Detail catatan'), findsOneWidget);
+    expect(find.text('Catat pembayaran'), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.bySemanticsLabel('Kembali'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -150,8 +150,23 @@ void main() {
 
   testWidgets('cold start lewat notifikasi menyusun ulang jadwal', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
+    final repository = DebtRepository(db, PaymentRepository(db));
+    final id = await repository.addDebt(
+      DebtInput(
+        arah: DebtDirection.piutang,
+        nama: 'Budi',
+        nomorWa: '081234567890',
+        nominalTotal: 100000,
+        tanggalPinjam: DateTime(2026, 12, 1),
+        jatuhTempo: DateTime(2026, 12, 30),
+        catatan: '',
+        pengingatH3: true,
+        pengingatH1: true,
+        pengingatH0: true,
+      ),
+    );
     final notifikasi = FakeNotificationApi();
-    notifikasi.tapPayload.value = 'abc-123';
+    notifikasi.tapPayload.value = id;
     final scheduler = FakeReminderScheduler();
 
     await tester.pumpWidget(
@@ -161,7 +176,7 @@ void main() {
           notificationServiceProvider.overrideWithValue(notifikasi),
           reminderSchedulerProvider.overrideWithValue(scheduler),
         ],
-        child: KasbonApp(initialNotificationPayload: 'abc-123'),
+        child: KasbonApp(initialNotificationPayload: id),
       ),
     );
     await tester.pumpAndSettle();
@@ -169,7 +184,7 @@ void main() {
     expect(scheduler.jumlahRescheduleAll, 1);
     expect(notifikasi.tapPayload.value, isNull);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.bySemanticsLabel('Kembali'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 

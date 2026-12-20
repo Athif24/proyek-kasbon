@@ -1,7 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kasbon_mobile/core/database/app_database.dart';
 import 'package:kasbon_mobile/core/database/database_provider.dart';
@@ -17,7 +17,6 @@ class FakeContactService implements ContactApi {
 
   @override
   Future<List<ContactInfo>> cari(String query) async {
-    if (query.isEmpty) return const [];
     return const [
       ContactInfo(nama: 'Budi Santoso', nomor: '6281234567890'),
       ContactInfo(nama: 'Andi', nomor: '6281987654321'),
@@ -28,6 +27,7 @@ class FakeContactService implements ContactApi {
 void main() {
   testWidgets('pilih kontak mengisi nama dan nomor ternormalisasi', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
     final router = createAppRouter(initialLocation: RoutePaths.debtForm);
 
     await tester.pumpWidget(
@@ -43,38 +43,40 @@ void main() {
 
     await tester.tap(find.byKey(const Key('form-kontak')));
     await tester.pumpAndSettle();
-    expect(find.text('Pilih kontak'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('contact-search')), 'Budi');
-    await tester.pumpAndSettle();
+    expect(find.text('Pilih kontak'), findsOneWidget);
+    // Daftar kontak langsung tampil tanpa harus mengetik.
     expect(find.byKey(const Key('contact-6281234567890')), findsOneWidget);
+    expect(find.byKey(const Key('contact-6281987654321')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('contact-search')), 'bud');
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('contact-6281234567890')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('contact-pakai')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tambah catatan'), findsOneWidget);
-    expect(
-      tester.widget<TextFormField>(find.byKey(const Key('form-nama')))
-          .controller
-          ?.text,
-      'Budi Santoso',
-    );
-    expect(
-      tester.widget<TextFormField>(find.byKey(const Key('form-nomor-wa')))
-          .controller
-          ?.text,
-      '6281234567890',
-    );
+    // Nama adalah TextField (key langsung di TextField). Nomor WA adalah UiField
+    // (key di UiField, TextFormField di dalamnya).
+    final namaField = tester.widget<TextField>(find.byKey(const Key('form-nama')));
+    expect(namaField.controller?.text, 'Budi Santoso');
 
-    await db.close();
+    final nomorField = tester.widget<TextFormField>(
+      find.descendant(of: find.byKey(const Key('form-nomor-wa')), matching: find.byType(TextFormField)),
+    );
+    expect(nomorField.controller?.text, '6281234567890');
   });
 
-  testWidgets('Back dari Pilih kontak kembali ke form', (tester) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    final router = createAppRouter(initialLocation: RoutePaths.debtForm);
+  testWidgets('Pilih Kontak 360dp tidak overflow', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final router = createAppRouter(initialLocation: RoutePaths.contactPicker);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -85,16 +87,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byKey(const Key('form-kontak')));
+    await tester.enterText(find.byKey(const Key('contact-search')), 'bud');
     await tester.pumpAndSettle();
-    expect(find.text('Pilih kontak'), findsOneWidget);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(find.text('Tambah catatan'), findsOneWidget);
-    expect(find.text('Pilih kontak'), findsNothing);
-
-    await db.close();
+    expect(find.text('Budi Santoso'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

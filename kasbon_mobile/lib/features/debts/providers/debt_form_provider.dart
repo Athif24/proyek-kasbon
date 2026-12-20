@@ -77,10 +77,11 @@ class DebtFormState {
 
 /// Argumen family: string kosong berarti mode Tambah.
 final debtFormProvider =
-    AsyncNotifierProvider.family<DebtFormNotifier, DebtFormState, String>(
-        DebtFormNotifier.new);
+    AutoDisposeAsyncNotifierProvider.family<DebtFormNotifier, DebtFormState,
+        String>(DebtFormNotifier.new);
 
-class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
+class DebtFormNotifier
+    extends AutoDisposeFamilyAsyncNotifier<DebtFormState, String> {
   late String _debtId;
 
   @override
@@ -117,6 +118,10 @@ class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
 
   void setNomorWa(String value) => _update((s) => s.copyWith(nomorWa: value));
 
+  void setKontak({required String nama, required String nomorWa}) {
+    _update((s) => s.copyWith(nama: nama, nomorWa: nomorWa));
+  }
+
   void setNominal(String value) => _update((s) => s.copyWith(nominal: value));
 
   void setTanggalPinjam(DateTime value) {
@@ -144,7 +149,7 @@ class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
   /// Mengembalikan id catatan jika berhasil, null jika validasi/gagal simpan.
   Future<String?> submit() async {
     final current = state.value;
-    if (current == null) return null;
+    if (current == null || current.isSaving) return null;
 
     final errors = _validasi(current);
     if (errors.isNotEmpty) {
