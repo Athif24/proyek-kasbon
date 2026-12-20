@@ -59,14 +59,43 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
     return null;
   }
 
-  Future<bool> catatPembayaran(String debtId, int nominal) async {
+  /// Batas tanggal bayar: tidak sebelum tanggal pinjam dan tidak setelah hari ini.
+  /// Semua perbandingan memakai tanggal saja (jam diabaikan).
+  static String? validasiTanggal({
+    required DateTime tanggal,
+    required DateTime tanggalPinjam,
+    required DateTime today,
+  }) {
+    final dipilih = DateTime(tanggal.year, tanggal.month, tanggal.day);
+    const pesanBawah = 'Tanggal tidak boleh sebelum tanggal pinjam';
+    const pesanAtas = 'Tanggal tidak boleh melebihi hari ini';
+    final bawah = DateTime(
+      tanggalPinjam.year,
+      tanggalPinjam.month,
+      tanggalPinjam.day,
+    );
+    final atas = DateTime(today.year, today.month, today.day);
+    if (bawah.isAfter(atas)) return pesanBawah;
+    if (dipilih.isBefore(bawah)) return pesanBawah;
+    if (dipilih.isAfter(atas)) return pesanAtas;
+    return null;
+  }
+
+  Future<bool> catatPembayaran(
+    String debtId,
+    int nominal, {
+    DateTime? tanggal,
+  }) async {
     if (state.isSaving) return false;
     state = const PaymentActionState(isSaving: true);
     try {
+      final tanggalBayar = tanggal ?? DateUtilsApp.todayJakarta();
       await ref.read(paymentRepositoryProvider).addPayment(
             debtId: debtId,
             nominal: nominal,
-            tanggal: DateUtilsApp.toIsoDate(DateUtilsApp.todayJakarta()),
+            tanggal: DateUtilsApp.toIsoDate(
+              DateTime(tanggalBayar.year, tanggalBayar.month, tanggalBayar.day),
+            ),
           );
       await ref.read(reminderSchedulerProvider).rescheduleDebt(debtId);
       state = const PaymentActionState();

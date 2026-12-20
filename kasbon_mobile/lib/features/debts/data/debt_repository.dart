@@ -207,7 +207,14 @@ class DebtRepository {
 
     final todayDate = today ?? DateUtilsApp.todayJakarta();
     return debtRows.map((row) {
-      final payments = paymentsByDebt[row.id] ?? const <Payment>[];
+      // Urutan riwayat: tanggal bayar terbaru, lalu waktu dibuat terbaru.
+      final payments = List<Payment>.from(
+        paymentsByDebt[row.id] ?? const <Payment>[],
+      )..sort((a, b) {
+        final tanggal = b.tanggal.compareTo(a.tanggal);
+        if (tanggal != 0) return tanggal;
+        return b.createdAt.compareTo(a.createdAt);
+      });
       final totalBayar = payments.fold<int>(0, (sum, p) => sum + p.nominal);
       final sisa = DebtStatusUtils.hitungSisa(
         nominalTotal: row.nominalTotal,

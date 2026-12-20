@@ -153,4 +153,53 @@ void main() {
     ], limit: 3);
     expect(result.map((e) => e.debt.id).toList(), ['a', 'b', 'c']);
   });
+
+  test('Pembayaran bertanggal mundur masuk periode tanggal bayar, bukan input', () {
+    final minggu = StatsUtils.range(StatsPeriod.minggu, DateTime(2026, 12, 20));
+    final bulan = StatsUtils.range(StatsPeriod.bulan, DateTime(2026, 12, 20));
+    final items = [
+      _item(id: 'piutang', payments: [
+        _bayar('2026-12-18', id: 'p1'),
+        _bayar('2026-11-30', id: 'p2'),
+      ]),
+      _item(id: 'hutang', arah: DebtDirection.hutangSaya, payments: [
+        _bayar('2026-12-19', id: 'p3'),
+        _bayar('2026-11-29', id: 'p4'),
+      ]),
+    ];
+    final mingguResult = StatsUtils.hitungPembayaran(items, minggu);
+    expect(mingguResult.diterima, 25000);
+    expect(mingguResult.dibayar, 25000);
+    final bulanResult = StatsUtils.hitungPembayaran(items, bulan);
+    expect(bulanResult.diterima, 25000);
+    expect(bulanResult.dibayar, 25000);
+  });
+
+  test('Lintas bulan: pembayaran bulan lalu tidak masuk bulan berjalan', () {
+    final desember =
+        StatsUtils.range(StatsPeriod.bulan, DateTime(2026, 12, 20));
+    final november =
+        StatsUtils.range(StatsPeriod.bulan, DateTime(2026, 11, 20));
+    final items = [
+      _item(id: 'a', payments: [_bayar('2026-11-30', id: 'p1')]),
+      _item(id: 'b', payments: [_bayar('2026-12-01', id: 'p2')]),
+    ];
+    expect(StatsUtils.hitungPembayaran(items, desember).diterima, 25000);
+    expect(StatsUtils.hitungPembayaran(items, november).diterima, 25000);
+  });
+
+  test('Tepat waktu memakai tanggal bayar terakhir yang mundur', () {
+    final range = StatsUtils.range(StatsPeriod.bulan, DateTime(2026, 12, 20));
+    final result = StatsUtils.hitungTepatWaktu([
+      _item(id: 'tepat', jatuhTempo: '2026-12-20', payments: [
+        _bayar('2026-12-18', id: 'p1'),
+        _bayar('2026-11-30', id: 'p2'),
+      ]),
+      _item(id: 'telat', jatuhTempo: '2026-12-17', payments: [
+        _bayar('2026-12-18', id: 'p3'),
+      ]),
+    ], range);
+    expect(result.totalLunas, 2);
+    expect(result.tepatWaktu, 1);
+  });
 }

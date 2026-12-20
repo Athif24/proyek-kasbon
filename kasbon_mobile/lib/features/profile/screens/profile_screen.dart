@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/asset_paths.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/providers/settings_provider.dart';
@@ -144,32 +146,31 @@ class ProfileScreen extends ConsumerWidget {
                           divider: false,
                         ),
                       ),
-                      const _GroupTitle('TIPS & IZIN'),
+                      const _GroupTitle('LAINNYA'),
                       UiCard(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Agar pengingat andal',
-                              style: AppTypography.listName,
+                            const _NotificationPermissionStatus(),
+                            _SettingRow(
+                              icon: Icons.lightbulb_outline,
+                              label: 'Agar pengingat andal',
+                              subtitle: '3 tips',
+                              onTap: () => _showInfoSheet(
+                                context: context,
+                                child: const _TipsSheet(),
+                              ),
                             ),
-                            const SizedBox(height: AppDimens.mediumGap),
-                            const _Tip(
-                              text: 'Izinkan notifikasi untuk aplikasi Kasbon.',
-                            ),
-                            const _Tip(
-                              text: 'Matikan penghemat baterai untuk Kasbon jika pengingat terlambat.',
-                            ),
-                            _Tip(
-                              text: 'Pastikan jam dan tanggal HP sudah benar.',
-                              terakhir: true,
+                            _SettingRow(
+                              icon: Icons.info_outline,
+                              label: 'Tentang aplikasi',
+                              onTap: () => _showInfoSheet(
+                                context: context,
+                                child: const _AboutSheet(),
+                              ),
+                              divider: false,
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: AppDimens.cardGap),
-                      UiCard(
-                        child: const _NotificationPermissionStatus(),
                       ),
                       if (kDebugMode) ...[
                         const SizedBox(height: AppDimens.sectionGap),
@@ -274,6 +275,7 @@ class _SettingRow extends StatelessWidget {
     required this.label,
     this.subtitle,
     this.value,
+    this.valueColor,
     this.switchValue,
     this.onSwitch,
     this.onTap,
@@ -284,6 +286,7 @@ class _SettingRow extends StatelessWidget {
   final String label;
   final String? subtitle;
   final String? value;
+  final Color? valueColor;
   final bool? switchValue;
   final ValueChanged<bool>? onSwitch;
   final VoidCallback? onTap;
@@ -347,7 +350,7 @@ class _SettingRow extends StatelessWidget {
               Flexible(
                 child: Text(
                   value!,
-                  style: AppTypography.secondary,
+                  style: AppTypography.secondary.copyWith(color: valueColor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -417,65 +420,240 @@ class _Tip extends StatelessWidget {
   }
 }
 
-class _NotificationPermissionStatus extends ConsumerWidget {
+class _NotifInfo {
+  const _NotifInfo({
+    required this.status,
+    required this.statusLengkap,
+    required this.detail,
+    required this.warna,
+  });
+
+  final String status;
+  final String statusLengkap;
+  final String detail;
+  final Color warna;
+}
+
+_NotifInfo _notifInfo(bool? enabled) {
+  if (enabled == true) {
+    return const _NotifInfo(
+      status: 'Aktif',
+      statusLengkap: 'Izin notifikasi: Aktif',
+      detail: 'Pengingat dapat muncul sesuai jadwal.',
+      warna: AppColors.piutang,
+    );
+  }
+  if (enabled == false) {
+    return const _NotifInfo(
+      status: 'Ditolak',
+      statusLengkap: 'Izin notifikasi: Ditolak',
+      detail: 'Aktifkan izin notifikasi di pengaturan HP agar pengingat bisa muncul.',
+      warna: AppColors.hutang,
+    );
+  }
+  return const _NotifInfo(
+    status: 'Tidak diketahui',
+    statusLengkap: 'Izin notifikasi: Tidak diketahui',
+    detail: 'Status izin tidak dapat diperiksa di perangkat ini. Pastikan izin notifikasi aktif.',
+    warna: AppColors.abuTeks,
+  );
+}
+
+void _showInfoSheet({
+  required BuildContext context,
+  required Widget child,
+}) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x8C0F1F1B),
+    isScrollControlled: true,
+    useRootNavigator: true,
+    builder: (context) => Container(
+      decoration: const BoxDecoration(
+        color: AppColors.putih,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppDimens.sheetTopRadius),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.garis,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppDimens.sectionGap),
+              child,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _NotificationPermissionStatus extends ConsumerStatefulWidget {
   const _NotificationPermissionStatus();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notif = ref.watch(notificationServiceProvider);
-    return FutureBuilder<bool?>(
-      future: notif.areNotificationsEnabled(),
-      builder: (context, snapshot) {
-        final enabled = snapshot.data;
-        String status;
-        String detail;
-        Color color;
-        if (enabled == true) {
-          status = 'Izin notifikasi: Aktif';
-          detail = 'Pengingat dapat muncul sesuai jadwal.';
-          color = AppColors.piutang;
-        } else if (enabled == false) {
-          status = 'Izin notifikasi: Ditolak';
-          detail =
-              'Aktifkan izin notifikasi di pengaturan HP agar pengingat bisa muncul.';
-          color = AppColors.hutang;
-        } else {
-          status = 'Izin notifikasi: Tidak diketahui';
-          detail =
-              'Status izin tidak dapat diperiksa di perangkat ini. Pastikan izin notifikasi aktif.';
-          color = AppColors.abuTeks;
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  ConsumerState<_NotificationPermissionStatus> createState() =>
+      _NotificationPermissionStatusState();
+}
+
+class _NotificationPermissionStatusState
+    extends ConsumerState<_NotificationPermissionStatus>
+    with WidgetsBindingObserver {
+  bool? _aktif;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _bacaStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _bacaStatus() async {
+    final hasil = await ref
+        .read(notificationServiceProvider)
+        .areNotificationsEnabled();
+    if (!mounted) return;
+    setState(() => _aktif = hasil);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _bacaStatus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _notifInfo(_aktif);
+    return _SettingRow(
+      key: const Key('profile-notif-permission'),
+      icon: Icons.notifications_active_outlined,
+      label: 'Izin notifikasi',
+      value: info.status,
+      valueColor: info.warna,
+      onTap: () => _showInfoSheet(
+        context: context,
+        child: _NotifPermissionSheet(info: info),
+      ),
+    );
+  }
+}
+
+class _NotifPermissionSheet extends StatelessWidget {
+  const _NotifPermissionSheet({required this.info});
+
+  final _NotifInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Izin notifikasi', style: AppTypography.listName),
+        const SizedBox(height: AppDimens.mediumGap),
+        Row(
           children: [
-            Text(
-              'Status izin notifikasi',
-              style: AppTypography.listName,
+            Icon(
+              Icons.notifications_active_outlined,
+              color: info.warna,
+              size: 20,
+              semanticLabel: info.statusLengkap,
             ),
-            const SizedBox(height: AppDimens.mediumGap),
-            Row(
-              children: [
-                Icon(
-                  Icons.notifications_active_outlined,
-                  color: color,
-                  size: 20,
-                  semanticLabel: status,
-                ),
-                const SizedBox(width: AppDimens.mediumGap),
-                Expanded(
-                  child: Text(
-                    status,
-                    key: const Key('profile-notif-permission'),
-                    style: AppTypography.fieldContent.copyWith(color: color),
-                  ),
-                ),
-              ],
+            const SizedBox(width: AppDimens.mediumGap),
+            Expanded(
+              child: Text(
+                info.statusLengkap,
+                style: AppTypography.fieldContent.copyWith(color: info.warna),
+              ),
             ),
-            const SizedBox(height: AppDimens.tinyGap),
-            Text(detail, style: AppTypography.secondary),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: AppDimens.tinyGap),
+        Text(info.detail, style: AppTypography.secondary),
+      ],
+    );
+  }
+}
+
+class _TipsSheet extends StatelessWidget {
+  const _TipsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Agar pengingat andal', style: AppTypography.listName),
+        const SizedBox(height: AppDimens.mediumGap),
+        const _Tip(text: 'Izinkan notifikasi untuk aplikasi Kasbon.'),
+        const _Tip(
+          text: 'Matikan penghemat baterai untuk Kasbon jika pengingat terlambat.',
+        ),
+        const _Tip(
+          text: 'Pastikan jam dan tanggal HP sudah benar.',
+          terakhir: true,
+        ),
+        const SizedBox(height: AppDimens.sectionGap),
+        UiButton(
+          label: 'Mengerti',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+class _AboutSheet extends StatelessWidget {
+  const _AboutSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          label: 'Logo Kasbon',
+          child: Image.asset(AssetPaths.iconK, width: 64, height: 64),
+        ),
+        const SizedBox(height: AppDimens.mediumGap),
+        Text(AppConstants.appName, style: AppTypography.listName),
+        const SizedBox(height: AppDimens.tinyGap),
+        Text('Versi ${AppConstants.appVersion}', style: AppTypography.secondary),
+        const SizedBox(height: AppDimens.mediumGap),
+        const Text(
+          'Pencatat hutang dan piutang dengan pengingat. Data tersimpan di HP ini.',
+          style: AppTypography.secondary,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppDimens.sectionGap),
+        UiButton(
+          label: 'Tutup',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

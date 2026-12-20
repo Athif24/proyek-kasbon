@@ -12,20 +12,31 @@ class DatePickerField extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.errorText,
+    this.firstDate,
+    this.lastDate,
   });
 
   final String label;
   final DateTime value;
   final ValueChanged<DateTime> onChanged;
   final String? errorText;
+  final DateTime? firstDate;
+  final DateTime? lastDate;
 
   Future<void> _pilih(BuildContext context) async {
     final now = DateUtilsApp.todayJakarta();
+    final awal = firstDate ?? DateTime(now.year - 10);
+    final akhir = lastDate ?? DateTime(now.year + 10);
+    final initial = value.isBefore(awal)
+        ? awal
+        : value.isAfter(akhir)
+            ? akhir
+            : value;
     final hasil = await showDatePicker(
       context: context,
-      initialDate: value,
-      firstDate: DateTime(now.year - 10),
-      lastDate: DateTime(now.year + 10),
+      initialDate: initial,
+      firstDate: awal,
+      lastDate: akhir,
       helpText: 'Pilih tanggal',
       cancelText: 'Batal',
       confirmText: 'Simpan',

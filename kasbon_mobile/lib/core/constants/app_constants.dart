@@ -2,6 +2,8 @@
   AppConstants._();
 
   static const String appName = 'Kasbon';
+  /// Samakan dengan bagian versi di pubspec.yaml (tanpa nomor build).
+  static const String appVersion = '1.0.0';
   static const String dbName = 'kasbon.db';
 
   static const int reminderHourDefault = 9;

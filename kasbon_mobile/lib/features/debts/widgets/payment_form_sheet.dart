@@ -3,28 +3,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../widgets/ui_button.dart';
 import '../../../widgets/ui_field.dart';
 import '../providers/payment_provider.dart';
+import 'date_picker_field.dart';
 
 Future<void> showPaymentFormSheet({
   required BuildContext context,
   required String debtId,
+  required String tanggalPinjam,
   required int sisa,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => _PaymentFormSheet(debtId: debtId, sisa: sisa),
+    builder: (context) => _PaymentFormSheet(
+      debtId: debtId,
+      tanggalPinjam: tanggalPinjam,
+      sisa: sisa,
+    ),
   );
 }
 
 class _PaymentFormSheet extends ConsumerStatefulWidget {
-  const _PaymentFormSheet({required this.debtId, required this.sisa});
+  const _PaymentFormSheet({
+    required this.debtId,
+    required this.tanggalPinjam,
+    required this.sisa,
+  });
 
   final String debtId;
+  final String tanggalPinjam;
   final int sisa;
 
   @override
@@ -34,6 +46,21 @@ class _PaymentFormSheet extends ConsumerStatefulWidget {
 class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
   final _controller = TextEditingController();
   String? _error;
+  String? _errorTanggal;
+  late final DateTime _batasBawah;
+  late final DateTime _batasAtas;
+  late DateTime _tanggal;
+
+  @override
+  void initState() {
+    super.initState();
+    final pinjam = DateUtilsApp.parseIsoDate(widget.tanggalPinjam);
+    final today = DateUtilsApp.todayJakarta();
+    _batasAtas = DateTime(today.year, today.month, today.day);
+    final awal = DateTime(pinjam.year, pinjam.month, pinjam.day);
+    _batasBawah = awal.isAfter(_batasAtas) ? _batasAtas : awal;
+    _tanggal = _batasAtas;
+  }
 
   @override
   void dispose() {
@@ -47,10 +74,20 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
       setState(() => _error = error);
       return;
     }
+    final errorTanggal = PaymentActionNotifier.validasiTanggal(
+      tanggal: _tanggal,
+      tanggalPinjam: _batasBawah,
+      today: _batasAtas,
+    );
+    if (errorTanggal != null) {
+      setState(() => _errorTanggal = errorTanggal);
+      return;
+    }
     final nominal = MoneyUtils.parseRupiah(_controller.text);
     final ok = await ref.read(paymentActionProvider.notifier).catatPembayaran(
           widget.debtId,
           nominal,
+          tanggal: _tanggal,
         );
     if (!mounted) return;
     if (ok) {
@@ -125,21 +162,17 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                // Tanggal pembayaran mengikuti hari ini (perilaku existing) - ditampilkan informatif.
-                Text('Tanggal', style: AppTypography.fieldLabel),
-                const SizedBox(height: 6),
-                Container(
-                  height: AppDimens.fieldHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: AppDimens.fieldPaddingHorizontal),
-                  decoration: BoxDecoration(
-                    color: AppColors.krem,
-                    borderRadius: BorderRadius.circular(AppDimens.inputRadius),
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _tanggalHariIniLabel(),
-                    style: AppTypography.fieldContent,
-                  ),
+                DatePickerField(
+                  key: const Key('payment-tanggal'),
+                  label: 'Tanggal pembayaran',
+                  value: _tanggal,
+                  firstDate: _batasBawah,
+                  lastDate: _batasAtas,
+                  errorText: _errorTanggal,
+                  onChanged: (value) => setState(() {
+                    _tanggal = value;
+                    _errorTanggal = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
                 UiButton(
@@ -153,14 +186,5 @@ class _PaymentFormSheetState extends ConsumerState<_PaymentFormSheet> {
         ),
       ),
     );
-  }
-
-  String _tanggalHariIniLabel() {
-    final now = DateTime.now();
-    const bulan = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-    ];
-    return '${now.day} ${bulan[now.month - 1]} ${now.year}';
   }
 }

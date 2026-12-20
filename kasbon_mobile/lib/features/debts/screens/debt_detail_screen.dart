@@ -141,6 +141,7 @@ class _DetailBody extends ConsumerWidget {
                     onPressed: () => showPaymentFormSheet(
                       context: context,
                       debtId: debtId,
+                      tanggalPinjam: debt.tanggalPinjam,
                       sisa: item.sisa,
                     ),
                   ),
