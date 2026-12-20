@@ -90,6 +90,11 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
                   'Pilih berkas cadangan .json. Data akan digabungkan, bukan menimpa seluruhnya.',
                   style: AppTextStyles.body,
                 ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Catatan yang dihapus atau diubah setelah cadangan dibuat tidak akan ditimpa oleh cadangan.',
+                  style: AppTextStyles.caption,
+                ),
                 const SizedBox(height: 12),
                 AppButton(
                   key: const Key('restore-pick'),
@@ -197,9 +202,10 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
   Future<void> _cadangkan() async {
     setState(() => _sedangCadangkan = true);
     try {
-      await ref.read(backupControllerProvider.notifier).cadangkan();
+      final pesan = await ref.read(backupControllerProvider.notifier).cadangkan();
       if (!mounted) return;
-      _snack('Cadangan dibagikan.');
+      if (pesan == 'Cadangan dibatalkan.') return;
+      _snack(pesan);
     } catch (_) {
       if (!mounted) return;
       _snack('Gagal membuat cadangan.');
@@ -220,7 +226,14 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
       return;
     }
 
-    final raw = await File(path).readAsString();
+    final file = File(path);
+    final sizeError = BackupValidator.validateSize(await file.length());
+    if (sizeError != null) {
+      _setPesan('Cadangan ditolak: ${sizeError.error}');
+      return;
+    }
+
+    final raw = await file.readAsString();
     final validation = BackupValidator.fromRaw(raw);
     if (!validation.isValid) {
       // Validasi gagal: database tidak disentuh sama sekali.

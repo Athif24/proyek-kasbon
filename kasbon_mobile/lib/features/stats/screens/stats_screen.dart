@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../core/utils/stats_utils.dart';
 import '../../../models/debt_with_payments.dart';
@@ -300,7 +301,7 @@ class _PalingLamaCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
-                  'Pinjam ${item.debt.tanggalPinjam} · sisa ${MoneyUtils.formatRupiah(item.sisa)}',
+                  'Pinjam ${DateUtilsApp.formatIsoDateDisplay(item.debt.tanggalPinjam)} · sisa ${MoneyUtils.formatRupiah(item.sisa)}',
                   style: AppTextStyles.caption,
                   overflow: TextOverflow.ellipsis,
                 ),

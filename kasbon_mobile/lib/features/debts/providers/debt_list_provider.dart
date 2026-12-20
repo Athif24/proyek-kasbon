@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/database_provider.dart';
+import '../../../core/database/database_provider.dart'
+    show databaseChangeTickProvider, databaseProvider;
 import '../../../models/debt_with_payments.dart';
 import '../../../models/enums/debt_direction.dart';
 import '../../../models/enums/debt_filter.dart';
@@ -44,6 +45,7 @@ class DebtListNotifier
 
   @override
   Future<List<DebtWithPayments>> build(DebtListQuery query) async {
+    ref.watch(databaseChangeTickProvider);
     _query = query;
     return ref.read(debtRepositoryProvider).getDebts(
           arah: query.arah,
@@ -66,6 +68,7 @@ class DebtListNotifier
 /// Dipakai pencarian/notifikasi yang perlu cakupan penuh.
 final allDebtsByDirectionProvider = FutureProvider.family<
     List<DebtWithPayments>, DebtDirection>((ref, arah) async {
+  ref.watch(databaseChangeTickProvider);
   final repo = ref.watch(debtRepositoryProvider);
   // Ambil semua: gabungkan belumLunas + lunas (mencakup terlambat juga di belumLunas).
   final belum = await repo.getDebts(arah: arah, filter: DebtFilter.belumLunas);

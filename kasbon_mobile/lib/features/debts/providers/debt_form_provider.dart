@@ -5,10 +5,7 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../models/debt_input.dart';
 import '../../../models/enums/debt_direction.dart';
-import '../../home/providers/home_provider.dart';
-import 'debt_detail_provider.dart';
 import 'debt_list_provider.dart';
-import 'payment_provider.dart';
 
 class DebtFormState {
   const DebtFormState({
@@ -191,12 +188,7 @@ class DebtFormNotifier extends FamilyAsyncNotifier<DebtFormState, String> {
       } else {
         await repo.updateDebt(_debtId, input);
         id = _debtId;
-        ref.invalidate(debtDetailProvider(_debtId));
-        ref.invalidate(paymentHistoryProvider(_debtId));
       }
-      ref.invalidate(debtListProvider);
-      ref.invalidate(homeSummaryProvider);
-      ref.invalidate(upcomingDueProvider);
 
       final adaPengingat = input.pengingatH3 ||
           input.pengingatH1 ||

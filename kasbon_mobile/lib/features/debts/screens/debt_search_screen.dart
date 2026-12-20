@@ -1,11 +1,16 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/debt_search_utils.dart';
 import '../../../models/debt_with_payments.dart';
 import '../../../models/enums/debt_direction.dart';
-import '../../../widgets/empty_state.dart';
 import '../../../widgets/loading_indicator.dart';
+import '../../../widgets/ui_empty_state.dart';
+import '../../../widgets/ui_field.dart';
+import '../../../widgets/ui_filter_chip.dart';
+import '../../../widgets/ui_round_button.dart';
 import '../providers/debt_list_provider.dart';
 import '../widgets/debt_list_item.dart';
 
@@ -39,43 +44,100 @@ class _DebtSearchScreenState extends ConsumerState<DebtSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final asyncHutang = ref.watch(allDebtsByDirectionProvider(DebtDirection.hutangSaya));
-    final asyncPiutang = ref.watch(allDebtsByDirectionProvider(DebtDirection.piutang));
+    final asyncHutang =
+        ref.watch(allDebtsByDirectionProvider(DebtDirection.hutangSaya));
+    final asyncPiutang =
+        ref.watch(allDebtsByDirectionProvider(DebtDirection.piutang));
 
     return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          key: const Key('debt-search-field'),
-          controller: _controller,
-          focusNode: _focusNode,
-          decoration: const InputDecoration(
-            hintText: 'Cari nama, nomor WA, atau catatan',
-            border: InputBorder.none,
-          ),
-          onChanged: (v) => setState(() => _query = v),
-        ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                for (final f in _SearchFilter.values)
-                  ChoiceChip(
-                    key: Key('search-filter-${f.name}'),
-                    label: Text(f.label),
-                    selected: _filter == f,
-                    onSelected: (_) => setState(() => _filter = f),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimens.screenPadding,
+                AppDimens.headerTop,
+                AppDimens.screenPadding,
+                AppDimens.mediumGap,
+              ),
+              child: Row(
+                children: [
+                  UiRoundButton(
+                    key: const Key('debt-search-back'),
+                    icon: Icons.arrow_back,
+                    semanticLabel: 'Kembali',
+                    onPressed: () => context.pop(),
                   ),
-              ],
+                  const SizedBox(width: AppDimens.mediumGap),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius:
+                            BorderRadius.circular(AppDimens.inputRadius),
+                        boxShadow: AppShadows.card,
+                      ),
+                      child: UiField(
+                        key: const Key('debt-search-field'),
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        hint: 'Cari nama, nomor WA, atau catatan',
+                        onChanged: (v) => setState(() => _query = v),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : UiRoundButton(
+                                key: const Key('debt-search-clear'),
+                                icon: Icons.close,
+                                semanticLabel: 'Hapus teks',
+                                onPressed: () {
+                                  _controller.clear();
+                                  setState(() => _query = '');
+                                },
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: _buildBody(asyncHutang, asyncPiutang),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimens.screenPadding,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final filters = _SearchFilter.values;
+                  final jumlah = filters.length;
+                  final lebarMaks = (constraints.maxWidth -
+                          AppDimens.mediumGap * (jumlah - 1)) /
+                      jumlah;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final entry in filters.asMap().entries) ...[
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: lebarMaks),
+                          child: UiFilterChip(
+                            key: Key('search-filter-${entry.value.name}'),
+                            label: entry.value.label,
+                            selected: _filter == entry.value,
+                            onSelected: (_) =>
+                                setState(() => _filter = entry.value),
+                          ),
+                        ),
+                        if (entry.key < jumlah - 1)
+                          const SizedBox(width: AppDimens.mediumGap),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppDimens.mediumGap),
+            Expanded(
+              child: _buildBody(asyncHutang, asyncPiutang),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -107,29 +169,40 @@ class _DebtSearchScreenState extends ConsumerState<DebtSearchScreen> {
       isDeleted: (e) => e.debt.deletedAt != null,
     );
 
-    if (results.isEmpty) {
-      return const EmptyState(
-        message: 'Tidak ada hasil',
-      );
-    }
+    final teksJumlah = _query.trim().isEmpty
+        ? '${results.length} catatan'
+        : '${results.length} hasil untuk "$_query"';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimens.screenPadding,
+          ),
           child: Text(
-            '${results.length} hasil',
+            teksJumlah,
             key: const Key('search-result-count'),
+            style: AppTypography.secondary,
           ),
         ),
+        const SizedBox(height: AppDimens.mediumGap),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            itemCount: results.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) => DebtListItem(item: results[index]),
-          ),
+          child: results.isEmpty
+              ? const UiEmptyState(title: 'Tidak ada hasil')
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.screenPadding,
+                    0,
+                    AppDimens.screenPadding,
+                    AppDimens.screenBottomPadding,
+                  ),
+                  itemCount: results.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppDimens.rowSpacing),
+                  itemBuilder: (context, index) =>
+                      DebtListItem(item: results[index]),
+                ),
         ),
       ],
     );

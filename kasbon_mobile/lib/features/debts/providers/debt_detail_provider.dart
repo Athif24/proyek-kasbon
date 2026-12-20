@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_provider.dart'
+    show databaseChangeTickProvider;
 import '../../../core/services/service_providers.dart';
 import '../../../models/debt_with_payments.dart';
-import '../../home/providers/home_provider.dart';
 import 'debt_list_provider.dart';
 
 final debtDetailProvider = AsyncNotifierProvider.family<
@@ -14,6 +15,7 @@ class DebtDetailNotifier
 
   @override
   Future<DebtWithPayments?> build(String id) async {
+    ref.watch(databaseChangeTickProvider);
     _id = id;
     return ref.read(debtRepositoryProvider).getById(id);
   }
@@ -26,11 +28,11 @@ class DebtDetailNotifier
   }
 
   Future<void> hapus() async {
-    await ref.read(debtRepositoryProvider).softDeleteDebt(_id);
-    await ref.read(reminderSchedulerProvider).rescheduleDebt(_id);
+    // Baca dulu sebelum menulis: tick membuat provider ini dijadwalkan rebuild.
+    final repo = ref.read(debtRepositoryProvider);
+    final scheduler = ref.read(reminderSchedulerProvider);
+    await repo.softDeleteDebt(_id);
+    await scheduler.rescheduleDebt(_id);
     state = const AsyncData(null);
-    ref.invalidate(debtListProvider);
-    ref.invalidate(homeSummaryProvider);
-    ref.invalidate(upcomingDueProvider);
   }
 }

@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/backup/backup_models.dart';
 import '../../../core/backup/backup_repository.dart';
@@ -11,10 +10,6 @@ import '../../../core/settings/providers/settings_provider.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../debts/data/debt_repository.dart';
 import '../../debts/data/payment_repository.dart';
-import '../../debts/providers/debt_detail_provider.dart';
-import '../../debts/providers/debt_list_provider.dart';
-import '../../home/providers/home_provider.dart';
-import '../../stats/providers/stats_provider.dart';
 
 final backupRepositoryProvider = Provider<BackupRepository>((ref) {
   return BackupRepository(
@@ -26,6 +21,7 @@ final backupRepositoryProvider = Provider<BackupRepository>((ref) {
 
 final exportSectionsProvider =
     FutureProvider.family<List<ExportSection>, ExportFilter>((ref, filter) async {
+  ref.watch(databaseChangeTickProvider);
   final db = ref.watch(databaseProvider);
   final repository = DebtRepository(db, PaymentRepository(db));
   final items = await repository.getAllActive();
@@ -43,28 +39,34 @@ class BackupController extends Notifier<RestoreResult?> {
   @override
   RestoreResult? build() => null;
 
-  /// Kumpulkan seluruh data, tulis ke temp, simpan waktu, lalu bagikan.
-  Future<File> cadangkan() async {
+  /// Kumpulkan seluruh data, tulis ke temp, lalu bagikan.
+  /// Waktu cadangan HANYA dicatat bila share tidak dibatalkan.
+  Future<String> cadangkan() async {
     final data = await ref.read(backupRepositoryProvider).kumpulkanData();
     final file = await ref.read(backupRepositoryProvider).tulis(data);
-    await ref.read(appSettingsProvider.notifier).catatBackup(data.exportedAt);
-    await ref.read(shareServiceProvider).shareFile(
+    final result = await ref.read(shareServiceProvider).shareFile(
           file,
           subject: 'Cadangan Kasbon',
         );
-    return file;
+
+    switch (result.status) {
+      case ShareResultStatus.success:
+        await ref.read(appSettingsProvider.notifier).catatBackup(data.exportedAt);
+        return 'Cadangan dibagikan.';
+      case ShareResultStatus.dismissed:
+        // Sheet ditutup tanpa aksi: jangan catat waktu cadangan.
+        return 'Cadangan dibatalkan.';
+      case ShareResultStatus.unavailable:
+        // Platform tidak memberi kepastian aksi pengguna.
+        await ref.read(appSettingsProvider.notifier).catatBackup(data.exportedAt);
+        return 'Berkas cadangan dikirim ke menu berbagi.';
+    }
   }
 
   /// Data sudah divalidasi UI sebelum memanggil ini.
   Future<RestoreResult> pulihkan(BackupData data) async {
     final result = await ref.read(backupRepositoryProvider).pulihkan(data);
 
-    ref.invalidate(debtListProvider);
-    ref.invalidate(allDebtsByDirectionProvider);
-    ref.invalidate(debtDetailProvider);
-    ref.invalidate(homeSummaryProvider);
-    ref.invalidate(upcomingDueProvider);
-    ref.invalidate(statsProvider);
     await ref.read(appSettingsProvider.notifier).refresh();
 
     state = result;

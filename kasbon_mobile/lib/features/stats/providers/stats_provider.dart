@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/database/database_provider.dart';
+import '../../../core/database/database_provider.dart'
+    show databaseChangeTickProvider, databaseProvider;
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/stats_utils.dart';
 import '../../../models/debt_with_payments.dart';
@@ -30,6 +31,7 @@ class StatsData {
 /// Memuat seluruh catatan aktif lalu menghitung ringkasan memakai fungsi murni
 /// StatsUtils. Tidak ada logika bisnis di widget.
 final statsProvider = FutureProvider<StatsData>((ref) async {
+  ref.watch(databaseChangeTickProvider);
   final period = ref.watch(statsPeriodProvider);
   final db = ref.watch(databaseProvider);
   final repository = DebtRepository(db, PaymentRepository(db));

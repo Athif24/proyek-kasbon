@@ -7,6 +7,18 @@ import 'backup_models.dart';
 class BackupValidator {
   BackupValidator._();
 
+  static const int maxFileBytes = 10 * 1024 * 1024; // 10 MB
+  static const int maxNamaLength = 100;
+  static const int maxCatatanLength = 1000;
+  static const int maxNomorWaLength = 20;
+
+  static BackupValidation? validateSize(int bytes) {
+    if (bytes > maxFileBytes) {
+      return BackupValidation.invalid('Berkas terlalu besar (maks 10 MB).');
+    }
+    return null;
+  }
+
   static BackupValidation fromRaw(String raw) {
     final dynamic decoded;
     try {
@@ -35,8 +47,10 @@ class BackupValidator {
     }
 
     final exportedAt = decoded['exported_at'];
-    if (exportedAt is! String || exportedAt.isEmpty) {
-      return BackupValidation.invalid('exported_at wajib ada.');
+    if (!_isIsoDateTime(exportedAt)) {
+      return BackupValidation.invalid(
+        'exported_at tidak valid (harus tanggal ISO-8601).',
+      );
     }
 
     final rawDebts = decoded['debts'];
@@ -108,11 +122,16 @@ class BackupValidator {
         return 'Field wajib catatan "$key" tidak ada.';
       }
     }
-    if (!_isNonEmptyString(entry['id'])) return 'id catatan tidak valid.';
+    final id = entry['id'];
+    if (!_isNonEmptyString(id)) return 'id catatan tidak boleh kosong.';
+    final nama = entry['nama'];
+    if (!_isNonEmptyString(nama)) return 'nama catatan tidak valid.';
+    if ((nama as String).length > maxNamaLength) {
+      return 'Nama catatan terlalu panjang (maks $maxNamaLength karakter).';
+    }
     if (!BackupRules.arahValid.contains(entry['arah'])) {
       return 'Arah catatan tidak valid.';
     }
-    if (!_isNonEmptyString(entry['nama'])) return 'nama catatan tidak valid.';
     final nominal = _int(entry['nominal_total']);
     if (nominal == null || nominal < 0) {
       return 'nominal_total harus bilangan bulat >= 0.';
@@ -121,14 +140,27 @@ class BackupValidator {
         !_isIsoDate(entry['jatuh_tempo'])) {
       return 'Tanggal catatan harus berformat yyyy-MM-dd.';
     }
-    for (final key in ['created_at', 'updated_at']) {
-      if (!_isNonEmptyString(entry[key])) return '$key tidak valid.';
+    final nomorWa = entry['nomor_wa'];
+    if (nomorWa != null) {
+      if (nomorWa is! String) return 'nomor_wa tidak valid.';
+      if (nomorWa.length > maxNomorWaLength) {
+        return 'Nomor WhatsApp terlalu panjang (maks $maxNomorWaLength karakter).';
+      }
     }
-    if (_isIsoDate(entry['deleted_at'])) {
-      // Soft delete ikut dipulihkan; format tanggal bebas ISO datetime.
-    } else if (entry['deleted_at'] != null &&
-        !_isNonEmptyString(entry['deleted_at'])) {
-      return 'deleted_at tidak valid.';
+    final catatan = entry['catatan'];
+    if (catatan != null) {
+      if (catatan is! String) return 'catatan tidak valid.';
+      if (catatan.length > maxCatatanLength) {
+        return 'Catatan terlalu panjang (maks $maxCatatanLength karakter).';
+      }
+    }
+    for (final key in ['created_at', 'updated_at']) {
+      if (!_isIsoDateTime(entry[key])) {
+        return '$key tidak valid (harus tanggal ISO-8601).';
+      }
+    }
+    if (entry['deleted_at'] != null && !_isIsoDateTime(entry['deleted_at'])) {
+      return 'deleted_at tidak valid (harus tanggal ISO-8601).';
     }
     for (final key in ['pengingat_h3', 'pengingat_h1', 'pengingat_h0']) {
       if (entry[key] is! bool) return '$key harus benar/salah.';
@@ -142,7 +174,9 @@ class BackupValidator {
         return 'Field wajib pembayaran "$key" tidak ada.';
       }
     }
-    if (!_isNonEmptyString(entry['id'])) return 'id pembayaran tidak valid.';
+    if (!_isNonEmptyString(entry['id'])) {
+      return 'id pembayaran tidak boleh kosong.';
+    }
     if (!_isNonEmptyString(entry['debt_id'])) return 'debt_id tidak valid.';
     final nominal = _int(entry['nominal']);
     if (nominal == null || nominal < 0) {
@@ -152,10 +186,12 @@ class BackupValidator {
       return 'Tanggal pembayaran harus berformat yyyy-MM-dd.';
     }
     for (final key in ['created_at', 'updated_at']) {
-      if (!_isNonEmptyString(entry[key])) return '$key tidak valid.';
+      if (!_isIsoDateTime(entry[key])) {
+        return '$key tidak valid (harus tanggal ISO-8601).';
+      }
     }
-    if (entry['deleted_at'] != null && !_isNonEmptyString(entry['deleted_at'])) {
-      return 'deleted_at tidak valid.';
+    if (entry['deleted_at'] != null && !_isIsoDateTime(entry['deleted_at'])) {
+      return 'deleted_at tidak valid (harus tanggal ISO-8601).';
     }
     return null;
   }
@@ -190,11 +226,21 @@ class BackupValidator {
 
   static bool _isIsoDate(Object? value) {
     if (!_isNonEmptyString(value)) return false;
-    final parsed = DateTime.tryParse(value as String);
+    final text = value as String;
+    final parsed = DateTime.tryParse(text);
     if (parsed == null) return false;
-    return value.length == 10 &&
-        parsed.year.toString().padLeft(4, '0') == value.substring(0, 4) &&
-        parsed.month.toString().padLeft(2, '0') == value.substring(5, 7) &&
-        parsed.day.toString().padLeft(2, '0') == value.substring(8, 10);
+    return text.length == 10 &&
+        parsed.year.toString().padLeft(4, '0') == text.substring(0, 4) &&
+        parsed.month.toString().padLeft(2, '0') == text.substring(5, 7) &&
+        parsed.day.toString().padLeft(2, '0') == text.substring(8, 10);
+  }
+
+  static bool _isIsoDateTime(Object? value) {
+    if (!_isNonEmptyString(value)) return false;
+    final text = value as String;
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return false;
+    // Harus punya komponen waktu (T) agar bukan hanya tanggal.
+    return text.contains('T');
   }
 }

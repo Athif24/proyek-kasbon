@@ -120,4 +120,90 @@ void main() {
 
     await db.close();
   });
+
+  testWidgets('Bottom nav tampil di 4 tab dan berpindah tab menjaga state shell',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final router = createAppRouter(initialLocation: RoutePaths.home);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: KasbonApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('shell-fab-tambah')), findsOneWidget);
+    // Navigasi pil menampilkan label hanya pada tab aktif; tab lain memakai
+    // label semantik pada ikon dan dibedakan lewat key berikut.
+    expect(find.byKey(const Key('shell-tab-beranda')), findsOneWidget);
+    expect(find.byKey(const Key('shell-tab-daftar')), findsOneWidget);
+    expect(find.byKey(const Key('shell-tab-statistik')), findsOneWidget);
+    expect(find.byKey(const Key('shell-tab-profil')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shell-tab-statistik')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RoutePaths.stats);
+    expect(find.byKey(const Key('shell-fab-tambah')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shell-tab-profil')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RoutePaths.profile);
+    expect(find.byKey(const Key('shell-fab-tambah')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('shell-tab-daftar')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RoutePaths.debts);
+    expect(find.byKey(const Key('shell-fab-tambah')), findsOneWidget);
+
+    await db.close();
+  });
+
+  testWidgets('Back sistem dari tab non-Beranda kembali ke Beranda', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final router = createAppRouter(initialLocation: RoutePaths.home);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: KasbonApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('shell-tab-statistik')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, RoutePaths.stats);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, RoutePaths.home);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    await db.close();
+  });
+
+  testWidgets('Layar push tidak menampilkan bottom nav shell', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final router = createAppRouter(initialLocation: RoutePaths.home);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: KasbonApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('shell-fab-tambah')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tambah catatan'), findsOneWidget);
+    expect(find.byKey(const Key('shell-fab-tambah')), findsNothing);
+    expect(router.state.uri.path, RoutePaths.debtForm);
+
+    await db.close();
+  });
 }

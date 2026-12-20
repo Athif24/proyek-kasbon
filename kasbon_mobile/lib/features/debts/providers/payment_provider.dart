@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/database_provider.dart'
+    show databaseChangeTickProvider;
 import '../../../core/services/service_providers.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_utils.dart';
 import '../../../models/payment.dart';
-import 'debt_detail_provider.dart';
 import 'debt_list_provider.dart';
-import '../../home/providers/home_provider.dart';
 
 final paymentHistoryProvider = AsyncNotifierProvider.family<
     PaymentHistoryNotifier, List<Payment>, String>(PaymentHistoryNotifier.new);
@@ -17,6 +17,7 @@ class PaymentHistoryNotifier
 
   @override
   Future<List<Payment>> build(String debtId) async {
+    ref.watch(databaseChangeTickProvider);
     _debtId = debtId;
     return ref.read(paymentRepositoryProvider).getByDebtId(debtId);
   }
@@ -67,7 +68,6 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
             tanggal: DateUtilsApp.toIsoDate(DateUtilsApp.todayJakarta()),
           );
       await ref.read(reminderSchedulerProvider).rescheduleDebt(debtId);
-      _invalidasi(debtId);
       state = const PaymentActionState();
       return true;
     } catch (_) {
@@ -81,20 +81,11 @@ class PaymentActionNotifier extends Notifier<PaymentActionState> {
     try {
       await ref.read(debtRepositoryProvider).markAsPaid(debtId);
       await ref.read(reminderSchedulerProvider).rescheduleDebt(debtId);
-      _invalidasi(debtId);
       state = const PaymentActionState();
       return true;
     } catch (_) {
       state = const PaymentActionState(error: 'Gagal menandai lunas');
       return false;
     }
-  }
-
-  void _invalidasi(String debtId) {
-    ref.invalidate(debtDetailProvider(debtId));
-    ref.invalidate(paymentHistoryProvider(debtId));
-    ref.invalidate(debtListProvider);
-    ref.invalidate(homeSummaryProvider);
-    ref.invalidate(upcomingDueProvider);
   }
 }

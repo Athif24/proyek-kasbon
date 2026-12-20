@@ -29,24 +29,32 @@
     return '$y-$m-$d';
   }
 
+  static const List<String> _bulanSingkat = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+
   /// Format tampilan tanggal Indonesia singkat, contoh: 18 Des 2026.
   static String formatDisplayDate(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final monthName = months[date.month - 1];
-    return '${date.day} $monthName ${date.year}';
+    return '${date.day} ${_bulanSingkat[date.month - 1]} ${date.year}';
+  }
+
+  /// Format `d MMM`, dengan tahun hanya bila bukan tahun berjalan.
+  static String formatIsoDateShort(String isoDate, {DateTime? today}) {
+    final date = parseIsoDate(isoDate);
+    final dasar = '${date.day} ${_bulanSingkat[date.month - 1]}';
+    final tahunSekarang = (today ?? todayJakarta()).year;
+    return date.year == tahunSekarang ? dasar : '$dasar ${date.year}';
   }
 
   /// Format ISO date string ke tampilan Indonesia.
@@ -54,15 +62,13 @@
     return formatDisplayDate(parseIsoDate(isoDate));
   }
 
-  /// Format ISO UTC (waktu cadangan) ke jam Asia/Jakarta.
+  /// Format ISO UTC (waktu cadangan) ke tampilan Indonesia Asia/Jakarta.
+  /// Contoh: 19 Des 2026, 14.05 WIB.
   static String formatIsoUtcDisplayWib(String isoUtc) {
     final parsed = DateTime.parse(isoUtc).toUtc();
     final wib = parsed.add(const Duration(hours: jakartaOffsetHours));
-    final d = wib.day.toString().padLeft(2, '0');
-    final m = wib.month.toString().padLeft(2, '0');
-    final y = wib.year.toString();
     final h = wib.hour.toString().padLeft(2, '0');
     final min = wib.minute.toString().padLeft(2, '0');
-    return '$d/$m/$y $h.$min WIB';
+    return '${formatDisplayDate(wib)}, $h.$min WIB';
   }
 }

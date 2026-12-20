@@ -30,20 +30,24 @@ Map<String, dynamic> _deut({
   String updatedAt = '2026-12-19T00:00:00.000Z',
   String? deletedAt,
   int nominal = 100000,
+  String nama = 'Budi',
+  String? nomorWa = '6281234567890',
+  String? catatan,
+  String createdAt = '2026-12-01T00:00:00.000Z',
 }) =>
     {
       'id': id,
       'arah': 'piutang',
-      'nama': 'Budi',
-      'nomor_wa': '6281234567890',
+      'nama': nama,
+      'nomor_wa': nomorWa,
       'nominal_total': nominal,
       'tanggal_pinjam': '2026-12-01',
       'jatuh_tempo': '2026-12-20',
-      'catatan': null,
+      'catatan': catatan,
       'pengingat_h3': true,
       'pengingat_h1': true,
       'pengingat_h0': true,
-      'created_at': '2026-12-01T00:00:00.000Z',
+      'created_at': createdAt,
       'updated_at': updatedAt,
       'deleted_at': deletedAt,
       'is_dirty': true,
@@ -54,15 +58,17 @@ Map<String, dynamic> _bayar({
   String debtId = 'd1',
   String updatedAt = '2026-12-19T00:00:00.000Z',
   int nominal = 25000,
+  String? deletedAt,
+  String createdAt = '2026-12-18T00:00:00.000Z',
 }) =>
     {
       'id': id,
       'debt_id': debtId,
       'nominal': nominal,
       'tanggal': '2026-12-18',
-      'created_at': '2026-12-18T00:00:00.000Z',
+      'created_at': createdAt,
       'updated_at': updatedAt,
-      'deleted_at': null,
+      'deleted_at': deletedAt,
       'is_dirty': true,
     };
 
@@ -71,11 +77,12 @@ Map<String, dynamic> _json({
   Object? payments,
   int format = 1,
   Object? settings,
+  String exportedAt = '2026-12-19T00:00:00.000Z',
 }) =>
     {
       'backup_format_version': format,
       'schema_version': 2,
-      'exported_at': '2026-12-19T00:00:00.000Z',
+      'exported_at': exportedAt,
       'debts': debts ?? [_deut()],
       'payments': payments ?? [_bayar()],
       'settings': settings ?? {
@@ -179,6 +186,106 @@ void main() {
         debts: [_deut(), _deut()],
       ));
       expect(result.error, contains('duplikat'));
+    });
+
+    test('menolak exported_at bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(exportedAt: 'bukan-tanggal'));
+      expect(result.error, contains('exported_at'));
+    });
+
+    test('menolak created_at catatan bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(createdAt: '2026-12-01')],
+      ));
+      expect(result.error, contains('created_at'));
+    });
+
+    test('menolak updated_at catatan bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(updatedAt: 'kemarin')],
+      ));
+      expect(result.error, contains('updated_at'));
+    });
+
+    test('menolak deleted_at catatan bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(deletedAt: '2026-12-01')],
+      ));
+      expect(result.error, contains('deleted_at'));
+    });
+
+    test('menolak created_at pembayaran bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(
+        payments: [_bayar(createdAt: '2026-12-05')],
+      ));
+      expect(result.error, contains('created_at'));
+    });
+
+    test('menolak deleted_at pembayaran bukan ISO-8601', () {
+      final result = BackupValidator.validate(_json(
+        payments: [_bayar(deletedAt: 'hapus')],
+      ));
+      expect(result.error, contains('deleted_at'));
+    });
+
+    test('menolak id catatan kosong', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(id: '')],
+      ));
+      expect(result.error, contains('id catatan'));
+    });
+
+    test('menolak id pembayaran kosong', () {
+      final result = BackupValidator.validate(_json(
+        payments: [_bayar(id: '')],
+      ));
+      expect(result.error, contains('id pembayaran'));
+    });
+
+    test('menolak nama lebih dari 100 karakter', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(nama: 'A' * 101)],
+      ));
+      expect(result.error, contains('Nama catatan terlalu panjang'));
+    });
+
+    test('menolak catatan lebih dari 1000 karakter', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(catatan: 'x' * 1001)],
+      ));
+      expect(result.error, contains('Catatan terlalu panjang'));
+    });
+
+    test('menolak nomor WA lebih dari 20 karakter', () {
+      final result = BackupValidator.validate(_json(
+        debts: [_deut(nomorWa: '0' * 21)],
+      ));
+      expect(result.error, contains('Nomor WhatsApp terlalu panjang'));
+    });
+
+    test('menolak berkas lebih dari 10 MB', () {
+      final result = BackupValidator.validateSize(
+        BackupValidator.maxFileBytes + 1,
+      );
+      expect(result, isNotNull);
+      expect(result!.error, contains('10 MB'));
+    });
+
+    test('berkas ditolak tidak mengubah database', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.into(db.debts).insert(_row().toCompanion(true));
+      final sebelum = await db.select(db.debts).get();
+
+      final result = BackupValidator.validate(
+        _json(debts: [_deut(createdAt: '2026-12-01')]),
+      );
+      expect(result.isValid, isFalse);
+
+      // UI berhenti di validasi; repo.pulihkan tidak dipanggil.
+      final sesudah = await db.select(db.debts).get();
+      expect(sesudah, hasLength(sebelum.length));
+      expect(sesudah.single.nama, sebelum.single.nama);
     });
   });
 
