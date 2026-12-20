@@ -3,17 +3,21 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/backup/backup_validator.dart';
 import '../../../core/export/export_rows.dart';
 import '../../../core/export/report_exporter.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/settings/providers/settings_provider.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_utils.dart';
-import '../../../widgets/app_button.dart';
-import '../../../widgets/app_card.dart';
+import '../../../widgets/loading_indicator.dart';
+import '../../../widgets/ui_button.dart';
+import '../../../widgets/ui_card.dart';
+import '../../../widgets/ui_filter_chip.dart';
+import '../../../widgets/ui_header.dart';
+import '../../../widgets/ui_round_button.dart';
 import '../providers/backup_provider.dart';
 
 class BackupExportScreen extends ConsumerStatefulWidget {
@@ -25,6 +29,7 @@ class BackupExportScreen extends ConsumerStatefulWidget {
 
 class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
   ExportFilter _filter = ExportFilter.semua;
+  ReportFormat _format = ReportFormat.pdf;
   String? _pesan;
   bool _sedangCadangkan = false;
   bool _sedangPulihkan = false;
@@ -36,159 +41,210 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
     final sectionsAsync = ref.watch(exportSectionsProvider(_filter));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Cadangkan & Ekspor')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          _Card(
-            judul: 'Cadangkan',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Berkas cadangan berisi nama dan nomor WhatsApp. Simpan di tempat yang aman.',
-                  style: AppTextStyles.body,
-                ),
-                const SizedBox(height: 8),
-                settingsAsync.when(
-                  loading: () => const Text(
-                    'Memuat waktu cadangan...',
-                    style: AppTextStyles.caption,
-                  ),
-                  error: (_, _) => const Text(
-                    'Terakhir dicadangkan: belum pernah',
-                    key: Key('backup-last-never'),
-                    style: AppTextStyles.caption,
-                  ),
-                  data: (settings) => Text(
-                    settings.lastBackupAt == null
-                        ? 'Terakhir dicadangkan: belum pernah'
-                        : 'Terakhir dicadangkan: ${DateUtilsApp.formatIsoUtcDisplayWib(settings.lastBackupAt!)}',
-                    key: Key(settings.lastBackupAt == null
-                        ? 'backup-last-never'
-                        : 'backup-last-time'),
-                    style: AppTextStyles.caption,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppButton(
-                  key: const Key('backup-now'),
-                  label: 'Cadangkan sekarang',
-                  isLoading: _sedangCadangkan,
-                  onPressed: _sedangCadangkan ? null : _cadangkan,
-                ),
-              ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            ScreenHeader(
+              title: 'Cadangkan & Ekspor',
+              titleStyle: AppTypography.screenTitle.copyWith(fontSize: 22),
+              leading: UiRoundButton(
+                icon: Icons.arrow_back,
+                semanticLabel: 'Kembali',
+                onPressed: () => context.pop(),
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.clip,
             ),
-          ),
-          const SizedBox(height: 16),
-          _Card(
-            judul: 'Pulihkan dari berkas',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pilih berkas cadangan .json. Data akan digabungkan, bukan menimpa seluruhnya.',
-                  style: AppTextStyles.body,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimens.screenPadding,
+                  0,
+                  AppDimens.screenPadding,
+                  24,
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Catatan yang dihapus atau diubah setelah cadangan dibuat tidak akan ditimpa oleh cadangan.',
-                  style: AppTextStyles.caption,
-                ),
-                const SizedBox(height: 12),
-                AppButton(
-                  key: const Key('restore-pick'),
-                  label: 'Pilih berkas cadangan',
-                  isLoading: _sedangPulihkan,
-                  onPressed: _sedangPulihkan ? null : _pulihkan,
-                ),
-                if (_pesan != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _pesan!,
-                    key: const Key('backup-message'),
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.arang,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _Card(
-            judul: 'Ekspor laporan',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final filter in ExportFilter.values)
-                      ChoiceChip(
-                        key: Key('export-filter-${filter.name}'),
-                        label: Text(_labelFilter(filter)),
-                        selected: _filter == filter,
-                        onSelected: (_) =>
-                            setState(() => _filter = filter),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                sectionsAsync.when(
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (_, _) => const Text(
-                    'Gagal memuat catatan untuk laporan.',
-                    style: AppTextStyles.caption,
-                  ),
-                  data: (sections) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${sections.fold<int>(0, (sum, s) => sum + s.rows.length)} catatan akan diekspor.',
-                        key: const Key('export-count'),
-                        style: AppTextStyles.caption,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppButton(
-                              key: const Key('export-pdf'),
-                              label: 'PDF',
-                              fullWidth: false,
-                              isOutlined: true,
-                              isLoading: _sedangEkspor,
-                              onPressed: _sedangEkspor
-                                  ? null
-                                  : () => _ekspor(sections, ReportFormat.pdf),
-                            ),
+                children: [
+                  UiCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cadangkan data',
+                          style: AppTypography.sectionTitle.copyWith(
+                            fontSize: 16,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: AppButton(
-                              key: const Key('export-xlsx'),
-                              label: 'Excel',
-                              fullWidth: false,
-                              isOutlined: true,
-                              isLoading: _sedangEkspor,
-                              onPressed: _sedangEkspor
-                                  ? null
-                                  : () => _ekspor(sections, ReportFormat.xlsx),
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        const Text(
+                          'Berkas cadangan berisi nama dan nomor WhatsApp. Simpan di tempat yang aman.',
+                          style: AppTypography.secondary,
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        settingsAsync.when(
+                          loading: () => const Text(
+                            'Memuat waktu cadangan...',
+                            style: AppTypography.secondary,
+                          ),
+                          error: (_, _) => const Text(
+                            'Terakhir dicadangkan: belum pernah',
+                            key: Key('backup-last-never'),
+                            style: AppTypography.secondary,
+                          ),
+                          data: (settings) => Text(
+                            settings.lastBackupAt == null
+                                ? 'Terakhir dicadangkan: belum pernah'
+                                : 'Terakhir dicadangkan: ${DateUtilsApp.formatIsoUtcDisplayWib(settings.lastBackupAt!)}',
+                            key: Key(settings.lastBackupAt == null
+                                ? 'backup-last-never'
+                                : 'backup-last-time'),
+                            style: AppTypography.secondary,
+                          ),
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        UiButton(
+                          key: const Key('backup-now'),
+                          label: 'Cadangkan sekarang',
+                          isLoading: _sedangCadangkan,
+                          onPressed: _sedangCadangkan ||
+                                  _sedangPulihkan ||
+                                  _sedangEkspor
+                              ? null
+                              : _cadangkan,
+                        ),
+                        const SizedBox(height: 10),
+                        UiButton(
+                          key: const Key('restore-pick'),
+                          label: 'Pulihkan dari berkas',
+                          variant: UiButtonVariant.secondary,
+                          isLoading: _sedangPulihkan,
+                          onPressed: _sedangCadangkan ||
+                                  _sedangPulihkan ||
+                                  _sedangEkspor
+                              ? null
+                              : _pulihkan,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Pilih berkas cadangan .json. Data akan digabungkan, bukan menimpa seluruhnya.',
+                          style: AppTypography.fieldLabel,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Catatan yang dihapus atau diubah setelah cadangan dibuat tidak akan ditimpa oleh cadangan.',
+                          style: AppTypography.fieldLabel,
+                        ),
+                        if (_pesan != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _pesan!,
+                            key: const Key('backup-message'),
+                            style: AppTypography.fieldContent.copyWith(
+                              fontSize: 13,
                             ),
                           ),
                         ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppDimens.cardGap),
+                  UiCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ekspor laporan',
+                          style: AppTypography.sectionTitle.copyWith(
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        Text('Format', style: AppTypography.fieldLabel),
+                        const SizedBox(height: AppDimens.mediumGap),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              UiFilterChip(
+                                key: const Key('export-pdf'),
+                                label: 'PDF',
+                                selected: _format == ReportFormat.pdf,
+                                onSelected: (_) => setState(
+                                  () => _format = ReportFormat.pdf,
+                                ),
+                              ),
+                              const SizedBox(width: AppDimens.mediumGap),
+                              UiFilterChip(
+                                key: const Key('export-xlsx'),
+                                label: 'Excel',
+                                selected: _format == ReportFormat.xlsx,
+                                onSelected: (_) => setState(
+                                  () => _format = ReportFormat.xlsx,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        Text('Isi', style: AppTypography.fieldLabel),
+                        const SizedBox(height: AppDimens.mediumGap),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final filter in ExportFilter.values) ...[
+                                UiFilterChip(
+                                  key: Key('export-filter-${filter.name}'),
+                                  label: _labelFilter(filter),
+                                  selected: _filter == filter,
+                                  onSelected: (_) =>
+                                      setState(() => _filter = filter),
+                                ),
+                                const SizedBox(width: AppDimens.mediumGap),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppDimens.cardPadding),
+                        sectionsAsync.when(
+                          loading: () => const Padding(
+                            padding: EdgeInsets.all(AppDimens.cardPadding),
+                            child: Center(
+                              child: LoadingIndicator(message: 'Memuat catatan'),
+                            ),
+                          ),
+                          error: (_, _) => const Text(
+                            'Gagal memuat catatan untuk laporan.',
+                            style: AppTypography.secondary,
+                          ),
+                          data: (sections) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${sections.fold<int>(0, (sum, s) => sum + s.rows.length)} catatan akan diekspor.',
+                                key: const Key('export-count'),
+                                style: AppTypography.secondary,
+                              ),
+                              const SizedBox(height: AppDimens.cardPadding),
+                              UiButton(
+                                label: 'Ekspor',
+                                isLoading: _sedangEkspor,
+                                onPressed: _sedangEkspor ||
+                                        _sedangCadangkan ||
+                                        _sedangPulihkan
+                                    ? null
+                                    : () => _ekspor(sections, _format),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -306,26 +362,5 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
 
   void _snack(String pesan) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.judul, required this.child});
-
-  final String judul;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(judul, style: AppTextStyles.title),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
   }
 }

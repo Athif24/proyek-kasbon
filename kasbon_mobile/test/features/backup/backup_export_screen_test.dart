@@ -118,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cadangkan & Ekspor'), findsOneWidget);
-    expect(find.text('Cadangkan'), findsWidgets);
+    expect(find.text('Cadangkan data'), findsOneWidget);
     expect(
       find.textContaining('berisi nama dan nomor WhatsApp'),
       findsOneWidget,
@@ -261,6 +261,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Chip "Isi" kini berada lebih rendah setelah kartu Cadangkan diperbesar.
+    await tester.ensureVisible(find.byKey(const Key('export-filter-bulanIni')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-filter-bulanIni')));
     await tester.pumpAndSettle();
 

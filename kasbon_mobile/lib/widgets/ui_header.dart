@@ -11,6 +11,7 @@ class ScreenHeader extends StatelessWidget {
     this.action,
     this.titleStyle,
     this.overflow = TextOverflow.ellipsis,
+    this.maxLines = 1,
   });
 
   final String title;
@@ -18,6 +19,7 @@ class ScreenHeader extends StatelessWidget {
   final Widget? action;
   final TextStyle? titleStyle;
   final TextOverflow overflow;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +40,7 @@ class ScreenHeader extends StatelessWidget {
             child: Text(
               title,
               style: titleStyle ?? AppTypography.screenTitle,
-              maxLines: 1,
+              maxLines: maxLines,
               overflow: overflow,
             ),
           ),

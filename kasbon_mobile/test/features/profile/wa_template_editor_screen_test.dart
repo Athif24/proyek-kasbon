@@ -58,7 +58,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Template pesan WhatsApp'), findsOneWidget);
+    expect(find.text('Template pesan'), findsOneWidget);
     expect(find.text('Piutang'), findsWidgets);
     expect(find.text('Hutang saya'), findsWidgets);
     expect(find.byKey(const Key('wa-template-field')), findsOneWidget);

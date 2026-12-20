@@ -3,20 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/providers/settings_provider.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/whatsapp_template_utils.dart';
-import '../../../widgets/app_button.dart';
+import '../../../widgets/ui_button.dart';
+import '../../../widgets/ui_card.dart';
+import '../../../widgets/ui_filter_chip.dart';
+import '../../../widgets/ui_header.dart';
+import '../../../widgets/ui_round_button.dart';
+import '../../../widgets/ui_segmented_control.dart';
 
 class WaTemplateEditorScreen extends ConsumerStatefulWidget {
   const WaTemplateEditorScreen({super.key});
 
   @override
-  ConsumerState<WaTemplateEditorScreen> createState() => _WaTemplateEditorScreenState();
+  ConsumerState<WaTemplateEditorScreen> createState() =>
+      _WaTemplateEditorScreenState();
 }
 
-class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tab;
+class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen> {
+  int _indeks = 0;
   final _piutangController = TextEditingController();
   final _hutangController = TextEditingController();
   final _piutangFocus = FocusNode();
@@ -24,18 +30,18 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
   String? _errorPiutang;
   String? _errorHutang;
   bool _loaded = false;
+  bool _menyimpan = false;
+  bool _mengembalikan = false;
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
     _piutangController.addListener(() => setState(() {}));
     _hutangController.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    _tab.dispose();
     _piutangController.dispose();
     _hutangController.dispose();
     _piutangFocus.dispose();
@@ -51,13 +57,15 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
   }
 
   void _insertPlaceholder(String token) {
-    final isPiutang = _tab.index == 0;
+    final isPiutang = _indeks == 0;
     final c = isPiutang ? _piutangController : _hutangController;
     final focus = isPiutang ? _piutangFocus : _hutangFocus;
     final text = c.text;
     final sel = c.selection;
     final start = (sel.start >= 0 && sel.start <= text.length) ? sel.start : text.length;
-    final end = (sel.end >= 0 && sel.end <= text.length && sel.end >= start) ? sel.end : start;
+    final end = (sel.end >= 0 && sel.end <= text.length && sel.end >= start)
+        ? sel.end
+        : start;
     final next = text.replaceRange(start, end, token);
     c.value = TextEditingValue(
       text: next,
@@ -77,6 +85,7 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
   }
 
   Future<void> _simpan() async {
+    if (_menyimpan || _mengembalikan) return;
     final p = _piutangController.text.trim();
     final h = _hutangController.text.trim();
     final eP = WhatsappTemplateUtils.validate(p);
@@ -86,95 +95,132 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
       _errorHutang = eH;
     });
     if (eP != null) {
-      _tab.animateTo(0);
+      setState(() => _indeks = 0);
       return;
     }
     if (eH != null) {
-      _tab.animateTo(1);
+      setState(() => _indeks = 1);
       return;
     }
-    final notifier = ref.read(appSettingsProvider.notifier);
-    await notifier.setWaTemplatePiutang(p);
-    await notifier.setWaTemplateHutang(h);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Template disimpan')),
-    );
-    Navigator.of(context).pop();
+
+    setState(() => _menyimpan = true);
+    try {
+      final notifier = ref.read(appSettingsProvider.notifier);
+      await notifier.setWaTemplatePiutang(p);
+      await notifier.setWaTemplateHutang(h);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Template disimpan')),
+      );
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _menyimpan = false);
+    }
   }
 
   Future<void> _kembalikanBawaan() async {
-    final isPiutang = _tab.index == 0;
-    final notifier = ref.read(appSettingsProvider.notifier);
-    if (isPiutang) {
-      await notifier.resetWaTemplatePiutang();
-      _piutangController.text = AppSettingDefaults.waTemplatePiutang;
-      setState(() => _errorPiutang = null);
-    } else {
-      await notifier.resetWaTemplateHutang();
-      _hutangController.text = AppSettingDefaults.waTemplateHutang;
-      setState(() => _errorHutang = null);
+    if (_menyimpan || _mengembalikan) return;
+    setState(() => _mengembalikan = true);
+    try {
+      final isPiutang = _indeks == 0;
+      final notifier = ref.read(appSettingsProvider.notifier);
+      if (isPiutang) {
+        await notifier.resetWaTemplatePiutang();
+        _piutangController.text = AppSettingDefaults.waTemplatePiutang;
+        setState(() => _errorPiutang = null);
+      } else {
+        await notifier.resetWaTemplateHutang();
+        _hutangController.text = AppSettingDefaults.waTemplateHutang;
+        setState(() => _errorHutang = null);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Template dikembalikan ke bawaan')),
+      );
+    } finally {
+      if (mounted) setState(() => _mengembalikan = false);
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Template dikembalikan ke bawaan')),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(appSettingsProvider).valueOrNull ?? AppSettingsData.defaults();
+    final settings =
+        ref.watch(appSettingsProvider).valueOrNull ?? AppSettingsData.defaults();
     _loadOnce(settings);
 
+    final isPiutang = _indeks == 0;
+    final controller =
+        isPiutang ? _piutangController : _hutangController;
+    final focus = isPiutang ? _piutangFocus : _hutangFocus;
+    final error = isPiutang ? _errorPiutang : _errorHutang;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Template pesan WhatsApp'),
-        bottom: TabBar(
-          controller: _tab,
-          tabs: const [Tab(text: 'Piutang'), Tab(text: 'Hutang saya')],
-        ),
-      ),
       body: SafeArea(
         child: Column(
           children: [
-            Expanded(
-              child: TabBarView(
-                controller: _tab,
-                children: [
-                  _EditorTab(
-                    key: const Key('wa-template-piutang-tab'),
-                    controller: _piutangController,
-                    focusNode: _piutangFocus,
-                    errorText: _errorPiutang,
-                    preview: _preview(_piutangController.text),
-                    onInsert: _insertPlaceholder,
-                  ),
-                  _EditorTab(
-                    key: const Key('wa-template-hutang-tab'),
-                    controller: _hutangController,
-                    focusNode: _hutangFocus,
-                    errorText: _errorHutang,
-                    preview: _preview(_hutangController.text),
-                    onInsert: _insertPlaceholder,
-                  ),
-                ],
+            ScreenHeader(
+              title: 'Template pesan',
+              titleStyle: AppTypography.screenTitle.copyWith(fontSize: 22),
+              leading: UiRoundButton(
+                icon: Icons.arrow_back,
+                semanticLabel: 'Kembali',
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppButton(
-                    key: const Key('wa-template-save'),
-                    label: 'Simpan',
-                    onPressed: _simpan,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimens.screenPadding,
+              ),
+              child: UiSegmentedControl(
+                labels: const ['Piutang', 'Hutang saya'],
+                selectedIndex: _indeks,
+                onChanged: (index) => setState(() => _indeks = index),
+              ),
+            ),
+            const SizedBox(height: AppDimens.mediumGap),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimens.screenPadding,
+                ),
+                child: KeyedSubtree(
+                  key: isPiutang
+                      ? const Key('wa-template-piutang-tab')
+                      : const Key('wa-template-hutang-tab'),
+                  child: _EditorTab(
+                    controller: controller,
+                    focusNode: focus,
+                    errorText: error,
+                    preview: _preview(controller.text),
+                    onInsert: _insertPlaceholder,
                   ),
-                  const SizedBox(height: 8),
-                  TextButton(
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppDimens.screenPadding,
+                AppDimens.mediumGap,
+                AppDimens.screenPadding,
+                MediaQuery.viewInsetsOf(context).bottom + AppDimens.cardPadding,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  UiButton(
+                    key: const Key('wa-template-save'),
+                    label: 'Simpan template',
+                    isLoading: _menyimpan,
+                    onPressed: _menyimpan || _mengembalikan ? null : _simpan,
+                  ),
+                  const SizedBox(height: 10),
+                  UiButton(
                     key: const Key('wa-template-reset'),
-                    onPressed: _kembalikanBawaan,
-                    child: const Text('Kembalikan ke bawaan'),
+                    label: 'Kembalikan ke bawaan',
+                    variant: UiButtonVariant.secondary,
+                    isLoading: _mengembalikan,
+                    onPressed:
+                        _menyimpan || _mengembalikan ? null : _kembalikanBawaan,
                   ),
                 ],
               ),
@@ -188,7 +234,6 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
 
 class _EditorTab extends StatelessWidget {
   const _EditorTab({
-    super.key,
     required this.controller,
     required this.focusNode,
     required this.errorText,
@@ -204,56 +249,99 @@ class _EditorTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Isi template', style: AppTextStyles.label),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('wa-template-field'),
-          controller: controller,
-          focusNode: focusNode,
-          minLines: 4,
-          maxLines: 8,
-          maxLength: 500,
-          decoration: InputDecoration(
-            hintText: 'Tulis pesan WhatsApp...',
-            errorText: errorText,
-            border: const OutlineInputBorder(),
+        UiCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Isi pesan', style: AppTypography.fieldLabel),
+              const SizedBox(height: AppDimens.mediumGap),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.krem,
+                  borderRadius: BorderRadius.circular(AppDimens.inputRadius),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 110),
+                  child: TextFormField(
+                    key: const Key('wa-template-field'),
+                    controller: controller,
+                    focusNode: focusNode,
+                    minLines: 5,
+                    maxLines: null,
+                    maxLength: 500,
+                    style: AppTypography.fieldContent.copyWith(fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Tulis pesan WhatsApp...',
+                      hintStyle: AppTypography.fieldContent.copyWith(
+                        fontSize: 14,
+                        color: AppColors.teksSekunder.withValues(alpha: 0.8),
+                      ),
+                      errorText: errorText,
+                      filled: true,
+                      fillColor: AppColors.krem,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppDimens.fieldPaddingHorizontal,
+                        vertical: AppDimens.fieldPaddingHorizontal,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppDimens.mediumGap),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final token in const ['{nama}', '{nominal}', '{tanggal}']) ...[
+                      UiFilterChip(
+                        key: Key('chip-$token'),
+                        label: token,
+                        selected: false,
+                        onSelected: (_) => onInsert(token),
+                      ),
+                      const SizedBox(width: AppDimens.mediumGap),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text('Sisipkan placeholder', style: AppTextStyles.label),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final token in const ['{nama}', '{nominal}', '{tanggal}'])
-              ActionChip(
-                key: Key('chip-$token'),
-                label: Text(token),
-                onPressed: () => onInsert(token),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text('Pratinjau', style: AppTextStyles.label),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppDimens.cardGap),
+        Text('Pratinjau', style: AppTypography.fieldLabel),
+        const SizedBox(height: AppDimens.mediumGap),
         Container(
           key: const Key('wa-template-preview'),
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).dividerColor),
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.avatar1Bg,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(4),
+              bottomRight: Radius.circular(18),
+            ),
           ),
-          child: Text(preview.isEmpty ? '-' : preview, style: AppTextStyles.body),
+          child: Text(
+            preview.isEmpty ? '-' : preview,
+            style: AppTypography.fieldContent.copyWith(
+              fontSize: 14,
+              height: 1.5,
+              color: const Color(0xFF3A2A05),
+            ),
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppDimens.mediumGap),
         Text(
           'Contoh: Budi, Rp 900.000, 16 Des 2026. Placeholder tak dikenal dibiarkan apa adanya.',
-          style: AppTextStyles.caption,
+          style: AppTypography.secondary,
         ),
       ],
     );

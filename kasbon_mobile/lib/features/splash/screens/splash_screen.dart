@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,9 +7,9 @@ import '../../../core/constants/asset_paths.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../routes/route_names.dart';
-import '../../../widgets/app_button.dart';
+import '../../../widgets/ui_button.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -54,61 +55,84 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.arang,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: _error != null
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline,
-                        size: 56, color: AppColors.hutang),
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      style: AppTextStyles.body.copyWith(
-                        color: AppColors.putih,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    AppButton(label: 'Coba lagi', onPressed: _cekDatabase),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.asset(
-                      AssetPaths.logoKasbon,
-                      width: 240,
-                      errorBuilder: (_, _, _) => const Text(
-                        'Kasbon',
-                        style: AppTextStyles.heading,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Pengingat hutang & piutang',
-                      style: AppTextStyles.body.copyWith(
-                        color: AppColors.putih,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (_loading) ...[
-                      const SizedBox(height: 24),
-                      const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: AppColors.emas,
-                          strokeWidth: 2,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: AppColors.arang,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.arang,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimens.screenPadding),
+              child: _error != null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 56,
+                          color: AppColors.hutang,
+                          semanticLabel: 'Galat database',
                         ),
-                      ),
-                    ],
-                  ],
-                ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _error!,
+                          style: AppTypography.secondary.copyWith(
+                            color: AppColors.putih,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        UiButton(
+                          label: 'Coba lagi',
+                          variant: UiButtonVariant.dark,
+                          fullWidth: false,
+                          onPressed: _cekDatabase,
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Image.asset(
+                          AssetPaths.logoKasbon,
+                          width: 260,
+                          errorBuilder: (_, _, _) => Text(
+                            'Kasbon',
+                            style: AppTypography.screenTitle.copyWith(
+                              color: AppColors.putih,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Pengingat hutang & piutang',
+                          style: AppTypography.secondary.copyWith(
+                            fontSize: 13,
+                            color: AppColors.teksAtasGelapSekunder,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_loading) ...[
+                          const SizedBox(height: 24),
+                          const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              color: AppColors.emas,
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+          ),
         ),
       ),
     );

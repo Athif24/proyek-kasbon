@@ -10,11 +10,15 @@ class UiSegmentedControl extends StatelessWidget {
     required this.labels,
     required this.selectedIndex,
     required this.onChanged,
+    this.itemKeys,
   });
 
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
+
+  /// Key opsional per item, dipakai layar yang key periodenya harus bertahan.
+  final List<Key?>? itemKeys;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +34,9 @@ class UiSegmentedControl extends StatelessWidget {
             if (i > 0) const SizedBox(width: AppDimens.segmentGap),
             Expanded(
               child: _Item(
+                key: itemKeys != null && i < itemKeys!.length
+                    ? itemKeys![i]
+                    : null,
                 label: labels[i],
                 selected: i == selectedIndex,
                 onTap: () => onChanged(i),
@@ -44,6 +51,7 @@ class UiSegmentedControl extends StatelessWidget {
 
 class _Item extends StatelessWidget {
   const _Item({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,

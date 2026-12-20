@@ -7,10 +7,15 @@ import '../../../core/services/service_providers.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/providers/settings_provider.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../models/enums/debt_direction.dart';
 import '../../../routes/route_names.dart';
-import '../../../widgets/app_button.dart';
+import '../../../widgets/loading_indicator.dart';
+import '../../../widgets/ui_button.dart';
+import '../../../widgets/ui_card.dart';
+import '../../../widgets/ui_header.dart';
+import '../../../widgets/ui_status_pill.dart';
+import '../../../widgets/ui_switch.dart';
 import '../../debts/providers/debt_list_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -23,130 +28,183 @@ class ProfileScreen extends ConsumerWidget {
     final piutang = ref.watch(allDebtsByDirectionProvider(DebtDirection.piutang));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
-      body: settingsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Gagal memuat pengaturan')),
-        data: (settings) {
-          final activeCount = _countActive(hutang.valueOrNull, piutang.valueOrNull);
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              _SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Akun', style: AppTextStyles.label),
-                    const SizedBox(height: 8),
-                    Text('Akun lokal', style: AppTextStyles.bodyMedium),
-                    const SizedBox(height: 4),
-                    Text('Data tersimpan di HP ini', style: AppTextStyles.body),
-                    const SizedBox(height: 4),
-                    Text(
-                      activeCount == null
-                          ? 'Memuat jumlah catatan aktif...'
-                          : '$activeCount catatan aktif',
-                      key: const Key('profile-active-count'),
-                      style: AppTextStyles.caption,
-                    ),
-                  ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            const ScreenHeader(title: 'Profil'),
+            Expanded(
+              child: settingsAsync.when(
+                loading: () =>
+                    const LoadingIndicator(message: 'Memuat pengaturan'),
+                error: (_, _) => const Center(
+                  child: Text('Gagal memuat pengaturan', style: AppTypography.secondary),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pengingat', style: AppTextStyles.label),
-                    const SizedBox(height: 4),
-                    SwitchListTile.adaptive(
-                      key: const Key('profile-reminder-switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Aktifkan pengingat'),
-                      value: settings.notificationsEnabled,
-                      onChanged: (v) => ref
-                          .read(appSettingsProvider.notifier)
-                          .setNotificationsEnabled(v),
+                data: (settings) {
+                  final activeCount = _countActive(
+                    hutang.valueOrNull,
+                    piutang.valueOrNull,
+                  );
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.screenPadding,
+                      0,
+                      AppDimens.screenPadding,
+                      AppDimens.screenBottomPadding,
                     ),
-                    ListTile(
-                      key: const Key('profile-reminder-time'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Waktu pengingat'),
-                      subtitle: Text(settings.reminderTimeLabel),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _pickTime(context, ref, settings),
-                    ),
-                    ListTile(
-                      key: const Key('profile-wa-template'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Template pesan WhatsApp'),
-                      subtitle: const Text('Atur pesan untuk piutang dan hutang'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.pushNamed(RouteNames.waTemplateEditor),
-                    ),
-                  ],
-                ),
+                    children: [
+                      UiCard(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: const BoxDecoration(
+                                color: AppColors.avatar1Bg,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.person,
+                                  size: 28,
+                                  color: AppColors.avatar1Teks,
+                                  semanticLabel: 'Akun lokal',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppDimens.heroGap),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Akun lokal',
+                                    style: AppTypography.listName.copyWith(
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppDimens.heroLabelGap),
+                                  Text(
+                                    'Data tersimpan di HP ini',
+                                    style: AppTypography.secondary,
+                                  ),
+                                  const SizedBox(height: AppDimens.mediumGap),
+                                  UiStatusPill(
+                                    key: const Key('profile-active-count'),
+                                    label: activeCount == null
+                                        ? 'Memuat...'
+                                        : '$activeCount aktif',
+                                    tone: UiPillTone.aktif,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const _GroupTitle('PENGINGAT'),
+                      UiCard(
+                        child: Column(
+                          children: [
+                            _SettingRow(
+                              key: const Key('profile-reminder-switch'),
+                              icon: Icons.notifications_outlined,
+                              label: 'Notifikasi pengingat',
+                              switchValue: settings.notificationsEnabled,
+                              onSwitch: (value) => ref
+                                  .read(appSettingsProvider.notifier)
+                                  .setNotificationsEnabled(value),
+                            ),
+                            _SettingRow(
+                              key: const Key('profile-reminder-time'),
+                              icon: Icons.schedule,
+                              label: 'Waktu pengingat',
+                              value: settings.reminderTimeLabel,
+                              onTap: () => _pickTime(context, ref, settings),
+                            ),
+                            _SettingRow(
+                              key: const Key('profile-wa-template'),
+                              icon: Icons.chat_outlined,
+                              label: 'Template pesan WhatsApp',
+                              subtitle: 'Atur pesan untuk piutang dan hutang',
+                              onTap: () =>
+                                  context.pushNamed(RouteNames.waTemplateEditor),
+                              divider: false,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const _GroupTitle('DATA'),
+                      UiCard(
+                        child: _SettingRow(
+                          key: const Key('profile-export'),
+                          icon: Icons.backup_outlined,
+                          label: 'Cadangkan & Ekspor',
+                          subtitle: 'Cadangkan dan ekspor data',
+                          onTap: () => context.pushNamed(RouteNames.backupExport),
+                          divider: false,
+                        ),
+                      ),
+                      const _GroupTitle('TIPS & IZIN'),
+                      UiCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Agar pengingat andal',
+                              style: AppTypography.listName,
+                            ),
+                            const SizedBox(height: AppDimens.mediumGap),
+                            const _Tip(
+                              text: 'Izinkan notifikasi untuk aplikasi Kasbon.',
+                            ),
+                            const _Tip(
+                              text: 'Matikan penghemat baterai untuk Kasbon jika pengingat terlambat.',
+                            ),
+                            _Tip(
+                              text: 'Pastikan jam dan tanggal HP sudah benar.',
+                              terakhir: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppDimens.cardGap),
+                      UiCard(
+                        child: const _NotificationPermissionStatus(),
+                      ),
+                      if (kDebugMode) ...[
+                        const SizedBox(height: AppDimens.sectionGap),
+                        UiButton(
+                          key: const Key('profile-uji-notifikasi'),
+                          label: 'Uji notifikasi',
+                          variant: UiButtonVariant.secondary,
+                          fullWidth: false,
+                          onPressed: () async {
+                            await ref
+                                .read(notificationServiceProvider)
+                                .ujiNotifikasi();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Notifikasi uji dikirim'),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
-              const SizedBox(height: 16),
-              _SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Data', style: AppTextStyles.label),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      key: const Key('profile-export'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Cadangkan & Ekspor'),
-                      subtitle: const Text('Cadangkan dan ekspor data'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.pushNamed(RouteNames.backupExport),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Agar pengingat andal', style: AppTextStyles.label),
-                    const SizedBox(height: 8),
-                    const _Tip(text: 'Izinkan notifikasi untuk aplikasi Kasbon.'),
-                    const _Tip(text: 'Matikan penghemat baterai untuk Kasbon jika pengingat terlambat.'),
-                    const _Tip(text: 'Pastikan jam dan tanggal HP sudah benar.'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _SectionCard(
-                child: _NotificationPermissionStatus(),
-              ),
-              if (kDebugMode) ...[
-                const SizedBox(height: 24),
-                AppButton(
-                  key: const Key('profile-uji-notifikasi'),
-                  label: 'Uji notifikasi',
-                  isOutlined: true,
-                  onPressed: () async {
-                    await ref.read(notificationServiceProvider).ujiNotifikasi();
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Notifikasi uji dikirim')),
-                    );
-                  },
-                ),
-              ],
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
 
   int? _countActive(List<dynamic>? hutang, List<dynamic>? piutang) {
     if (hutang == null || piutang == null) return null;
-    int count = 0;
+    var count = 0;
     for (final e in hutang) {
       final item = e;
       if (item.debt.deletedAt == null) count++;
@@ -165,7 +223,10 @@ class ProfileScreen extends ConsumerWidget {
   ) async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: settings.reminderHour, minute: settings.reminderMinute),
+      initialTime: TimeOfDay(
+        hour: settings.reminderHour,
+        minute: settings.reminderMinute,
+      ),
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -185,38 +246,171 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child});
-  final Widget child;
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.label);
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: child,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 14, 0, 8),
+      child: Text(
+        label,
+        style: AppTypography.fieldLabel.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
       ),
     );
   }
 }
 
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.subtitle,
+    this.value,
+    this.switchValue,
+    this.onSwitch,
+    this.onTap,
+    this.divider = true,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? subtitle;
+  final String? value;
+  final bool? switchValue;
+  final ValueChanged<bool>? onSwitch;
+  final VoidCallback? onTap;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final isi = SizedBox(
+      height: 52,
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.pillNetral,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Icon(
+                icon,
+                size: 20,
+                color: AppColors.arang,
+                semanticLabel: label,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTypography.fieldContent.copyWith(fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: AppDimens.heroLabelGap),
+                  Text(
+                    subtitle!,
+                    style: AppTypography.secondary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppDimens.mediumGap),
+          if (switchValue != null)
+            UiSwitch(
+              value: switchValue!,
+              onChanged: onSwitch!,
+              label: label,
+            )
+          else ...[
+            if (value != null)
+              Flexible(
+                child: Text(
+                  value!,
+                  style: AppTypography.secondary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            const SizedBox(width: AppDimens.tinyGap),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.teksSekunder,
+              semanticLabel: 'Buka $label',
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return Column(
+      children: [
+        if (onTap == null)
+          isi
+        else
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: isi,
+            ),
+          ),
+        if (divider)
+          const Divider(
+            height: AppDimens.dividerHeight,
+            thickness: AppDimens.dividerHeight,
+            color: AppColors.pillNetral,
+          ),
+      ],
+    );
+  }
+}
+
 class _Tip extends StatelessWidget {
-  const _Tip({required this.text});
+  const _Tip({required this.text, this.terakhir = false});
+
   final String text;
+  final bool terakhir;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: terakhir ? 0 : AppDimens.mediumGap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(Icons.check_circle_outline, size: 18, color: AppColors.piutang),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.check_circle_outline,
+              size: 18,
+              color: AppColors.piutang,
+              semanticLabel: 'Tips',
+            ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: AppTextStyles.body)),
+          const SizedBox(width: AppDimens.mediumGap),
+          Expanded(child: Text(text, style: AppTypography.secondary)),
         ],
       ),
     );
@@ -224,6 +418,8 @@ class _Tip extends StatelessWidget {
 }
 
 class _NotificationPermissionStatus extends ConsumerWidget {
+  const _NotificationPermissionStatus();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notif = ref.watch(notificationServiceProvider);
@@ -252,23 +448,31 @@ class _NotificationPermissionStatus extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Status izin notifikasi', style: AppTextStyles.label),
-            const SizedBox(height: 8),
+            Text(
+              'Status izin notifikasi',
+              style: AppTypography.listName,
+            ),
+            const SizedBox(height: AppDimens.mediumGap),
             Row(
               children: [
-                Icon(Icons.notifications_active_outlined, color: color, size: 20),
-                const SizedBox(width: 8),
+                Icon(
+                  Icons.notifications_active_outlined,
+                  color: color,
+                  size: 20,
+                  semanticLabel: status,
+                ),
+                const SizedBox(width: AppDimens.mediumGap),
                 Expanded(
                   child: Text(
                     status,
                     key: const Key('profile-notif-permission'),
-                    style: AppTextStyles.bodyMedium.copyWith(color: color),
+                    style: AppTypography.fieldContent.copyWith(color: color),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(detail, style: AppTextStyles.caption),
+            const SizedBox(height: AppDimens.tinyGap),
+            Text(detail, style: AppTypography.secondary),
           ],
         );
       },

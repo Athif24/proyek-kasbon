@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
 
-enum UiButtonVariant { primary, secondary, danger }
+enum UiButtonVariant { primary, secondary, danger, dark }
 
 /// Tombol kustom: utama arang, sekunder garis arang, bahaya merah.
 class UiButton extends StatelessWidget {
@@ -28,6 +28,7 @@ class UiButton extends StatelessWidget {
       UiButtonVariant.primary => AppColors.arang,
       UiButtonVariant.secondary => Colors.transparent,
       UiButtonVariant.danger => AppColors.hutang,
+      UiButtonVariant.dark => AppColors.arang,
     };
     final warnaTeks = switch (variant) {
       UiButtonVariant.secondary => AppColors.arang,
@@ -67,11 +68,14 @@ class UiButton extends StatelessWidget {
                 horizontal: AppDimens.cardPadding,
               ),
               alignment: Alignment.center,
-              decoration: variant == UiButtonVariant.secondary
+              decoration: variant == UiButtonVariant.secondary ||
+                      variant == UiButtonVariant.dark
                   ? BoxDecoration(
                       borderRadius: BorderRadius.circular(AppDimens.buttonRadius),
                       border: Border.all(
-                        color: AppColors.arang,
+                        color: variant == UiButtonVariant.dark
+                            ? AppColors.teksAtasGelapSekunder
+                            : AppColors.arang,
                         width: AppDimens.strongBorderWidth,
                       ),
                     )
