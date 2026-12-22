@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "627335382015",
+    "project_id": "kasbon-7a1e3",
+    "storage_bucket": "kasbon-7a1e3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:627335382015:android:8d51721e14a7adb467ddca",
+        "android_client_info": {
+          "package_name": "com.kasbon.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdUvIpMZ4BjSC8j_V4fztEc0rfCdoCT3U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
