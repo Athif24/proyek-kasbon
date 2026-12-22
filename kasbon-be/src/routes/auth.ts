@@ -1,45 +1,24 @@
 ﻿import { Hono } from 'hono'
 
-import { authRepository } from '../db/repositories.js'
-import { AuthService } from '../services/auth-service.js'
+import type { AuthContext, AuthVariables } from '../middleware/auth-middleware.js'
+import type { ClaimService } from '../services/claim-service.js'
 import { readJson } from '../utils/http.js'
-import {
-  adminResetSchema,
-  loginSchema,
-  refreshSchema,
-  registerSchema,
-} from '../validators/auth-validator.js'
 
-export function createAuthRoutes(service: AuthService) {
-  const routes = new Hono()
+type Handler = (c: AuthContext, next: () => Promise<void>) => Promise<void>
 
-  routes.post('/register', async (c) => {
-    const body = registerSchema.parse(await readJson(c))
-    return c.json(await service.register(body, c), 201)
-  })
+export function createAuthRoutes(service: ClaimService, requireFirebaseAuth: Handler) {
+  const routes = new Hono<{ Variables: AuthVariables }>()
 
-  routes.post('/login', async (c) => {
-    const body = loginSchema.parse(await readJson(c))
-    return c.json(await service.login(body, c))
-  })
-
-  routes.post('/refresh', async (c) => {
-    const body = refreshSchema.parse(await readJson(c))
-    return c.json(await service.refresh(body.refresh_token))
-  })
-
-  routes.post('/logout', async (c) => {
-    const body = refreshSchema.parse(await readJson(c))
-    await service.logout(body.refresh_token)
-    return c.json({ status: 'ok' })
-  })
-
-  routes.post('/admin-reset', async (c) => {
-    const body = adminResetSchema.parse(await readJson(c))
-    return c.json(await service.adminReset(body.email, c))
+  routes.post('/claim', requireFirebaseAuth, async (c) => {
+    const body = await readJson(c)
+    return c.json(
+      await service.claim(
+        body,
+        { firebaseUid: c.get('firebaseUid'), email: c.get('email') },
+        c,
+      ),
+    )
   })
 
   return routes
 }
-
-export const authRoutes = createAuthRoutes(new AuthService(authRepository))

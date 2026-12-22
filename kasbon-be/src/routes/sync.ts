@@ -1,22 +1,21 @@
 ﻿import { Hono } from 'hono'
 
-import { syncRepository } from '../db/repositories.js'
-import { requireAuth, type AuthVariables } from '../middleware/auth-middleware.js'
-import { SyncService } from '../services/sync-service.js'
+import type { AuthContext, AuthVariables } from '../middleware/auth-middleware.js'
+import type { SyncService } from '../services/sync-service.js'
 import { readJson } from '../utils/http.js'
 
-export function createSyncRoutes(service: SyncService) {
+type Handler = (c: AuthContext, next: () => Promise<void>) => Promise<void>
+
+export function createSyncRoutes(service: SyncService, requireClaimedUser: Handler) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
-  routes.post('/push', requireAuth, async (c) => {
+  routes.post('/push', requireClaimedUser, async (c) => {
     return c.json(await service.push(c.get('userId'), await readJson(c)))
   })
 
-  routes.get('/pull', requireAuth, async (c) => {
+  routes.get('/pull', requireClaimedUser, async (c) => {
     return c.json(await service.pull(c.get('userId'), c.req.query()))
   })
 
   return routes
 }
-
-export const syncRoutes = createSyncRoutes(new SyncService(syncRepository))

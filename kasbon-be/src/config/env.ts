@@ -4,14 +4,8 @@ import { AppError } from '../utils/errors.js'
 
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL wajib diisi'),
-  JWT_ACCESS_SECRET: z
-    .string()
-    .min(32, 'JWT_ACCESS_SECRET minimal 32 karakter'),
-  JWT_REFRESH_SECRET: z
-    .string()
-    .min(32, 'JWT_REFRESH_SECRET minimal 32 karakter'),
-  ADMIN_SECRET: z.string().min(32, 'ADMIN_SECRET minimal 32 karakter'),
-  INVITE_CODE: z.string().min(8, 'INVITE_CODE minimal 8 karakter'),
+  FIREBASE_PROJECT_ID: z.string().min(1, 'FIREBASE_PROJECT_ID wajib diisi'),
+  INVITE_CODE: z.string().min(16, 'INVITE_CODE minimal 16 karakter'),
 })
 
 export type Env = z.infer<typeof EnvSchema>

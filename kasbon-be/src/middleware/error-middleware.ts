@@ -3,7 +3,7 @@ import { ZodError } from 'zod'
 
 import { AppError } from '../utils/errors.js'
 
-type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500
+type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 503
 
 export function onError(error: Error, c: Context) {
   if (error instanceof AppError) {

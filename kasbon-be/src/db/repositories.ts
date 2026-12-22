@@ -2,10 +2,9 @@ import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 
 import type {
-  AuthRepository,
-  AuthUser,
-  RefreshInfo,
-} from '../services/auth-service.js'
+  ClaimRepository,
+  ClaimUser,
+} from '../services/claim-service.js'
 import type {
   DebtRecord,
   PaymentRecord,
@@ -13,207 +12,95 @@ import type {
   PushOutcome,
   SyncRepository,
 } from '../services/sync-service.js'
-import { newId, newRefreshToken } from '../utils/token.js'
+import { newId } from '../utils/token.js'
 import type { Cursor } from '../utils/time.js'
 import { getDb } from './client.js'
-import { debts, login_attempts, payments, refresh_tokens, users } from './schema.js'
+import { claim_attempts, debts, payments, users } from './schema.js'
 
 type ReturnedId = { id: string }
 type QueryWithRows<T> = { rows: T[] }
 
-const toAuthUser = (row: typeof users.$inferSelect): AuthUser => ({
+const toClaimUser = (row: typeof users.$inferSelect): ClaimUser => ({
   id: row.id,
   user_id: row.user_id,
+  firebase_uid: row.firebase_uid,
   nama: row.nama,
   email: row.email,
   nomor_wa: row.nomor_wa,
-  password_hash: row.password_hash,
 })
 
-export class DbAuthRepository implements AuthRepository {
-  async findUserByEmail(email: string): Promise<AuthUser | null> {
+export class DbClaimRepository implements ClaimRepository {
+  async findUserIdByFirebaseUid(firebaseUid: string): Promise<string | null> {
+    const rows = await getDb()
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.firebase_uid, firebaseUid))
+      .limit(1)
+    return rows[0]?.id ?? null
+  }
+
+  async findUserByFirebaseUid(firebaseUid: string): Promise<ClaimUser | null> {
     const rows = await getDb()
       .select()
       .from(users)
-      .where(eq(users.email, email))
+      .where(eq(users.firebase_uid, firebaseUid))
       .limit(1)
-    return rows[0] ? toAuthUser(rows[0]) : null
+    return rows[0] ? toClaimUser(rows[0]) : null
   }
 
-  async findUserById(id: string): Promise<AuthUser | null> {
+  async findUserById(id: string): Promise<ClaimUser | null> {
     const rows = await getDb()
       .select()
       .from(users)
       .where(eq(users.id, id))
       .limit(1)
-    return rows[0] ? toAuthUser(rows[0]) : null
+    return rows[0] ? toClaimUser(rows[0]) : null
   }
 
   async createUser(data: {
+    firebase_uid: string
     nama: string
     email: string
     nomor_wa: string | null
-    password_hash: string
-  }): Promise<AuthUser> {
+  }): Promise<ClaimUser> {
     const id = newId()
     const rows = await getDb()
       .insert(users)
       .values({
         id,
         user_id: id,
+        firebase_uid: data.firebase_uid,
         nama: data.nama,
         email: data.email,
         nomor_wa: data.nomor_wa,
-        password_hash: data.password_hash,
       })
       .returning()
-    return toAuthUser(rows[0])
+    return toClaimUser(rows[0])
   }
 
-  async countAttempts(filter: {
-    kind: string
-    email?: string
+  async countRecentFailures(filter: {
+    firebase_uid?: string
     ip?: string
-    success?: boolean
     since: Date
   }): Promise<number> {
     const conditions = [
-      eq(login_attempts.kind, filter.kind),
-      gt(login_attempts.created_at, filter.since),
-      filter.email ? eq(login_attempts.email, filter.email) : undefined,
-      filter.ip ? eq(login_attempts.ip, filter.ip) : undefined,
-      filter.success === undefined ? undefined : eq(login_attempts.success, filter.success),
+      gt(claim_attempts.created_at, filter.since),
+      filter.firebase_uid ? eq(claim_attempts.firebase_uid, filter.firebase_uid) : undefined,
+      filter.ip ? eq(claim_attempts.ip, filter.ip) : undefined,
     ]
     const rows = await getDb()
       .select({ value: count() })
-      .from(login_attempts)
+      .from(claim_attempts)
       .where(and(...conditions))
     return Number(rows[0]?.value ?? 0)
   }
 
-  async recordAttempt(data: {
-    user_id?: string | null
-    email?: string | null
-    ip?: string | null
-    kind: string
-    success: boolean
-  }): Promise<void> {
-    await getDb().insert(login_attempts).values({
+  async recordFailure(data: { firebase_uid: string; ip: string | null }): Promise<void> {
+    await getDb().insert(claim_attempts).values({
       id: newId(),
-      user_id: data.user_id ?? null,
-      email: data.email ?? null,
-      ip: data.ip ?? null,
-      kind: data.kind,
-      success: data.success,
+      firebase_uid: data.firebase_uid,
+      ip: data.ip,
     })
-  }
-
-  async findRefreshByHash(token_hash: string): Promise<RefreshInfo | null> {
-    const rows = await getDb()
-      .select()
-      .from(refresh_tokens)
-      .where(eq(refresh_tokens.token_hash, token_hash))
-      .limit(1)
-    const row = rows[0]
-    if (!row) return null
-    return {
-      id: row.id,
-      user_id: row.user_id,
-      family_id: row.family_id,
-      replaced_at: row.replaced_at,
-      retry_used: row.retry_used,
-      revoked_at: row.revoked_at,
-      expires_at: row.expires_at,
-    }
-  }
-
-  async insertRefreshToken(data: {
-    user_id: string
-    family_id: string
-    token_hash: string
-    expires_at: Date
-  }): Promise<void> {
-    await getDb().insert(refresh_tokens).values({
-      id: newId(),
-      user_id: data.user_id,
-      family_id: data.family_id,
-      token_hash: data.token_hash,
-      expires_at: data.expires_at,
-    })
-  }
-
-  async rotateActiveToken(
-    id: string,
-    next_token_hash: string,
-  ): Promise<{ user_id: string; family_id: string } | null> {
-    return this.rotate(sql`
-      WITH rotated AS (
-        UPDATE refresh_tokens
-        SET replaced_at = now(), synced_at = now()
-        WHERE id = ${id}
-          AND replaced_at IS NULL
-          AND revoked_at IS NULL
-          AND expires_at > now()
-        RETURNING user_id, family_id
-      )
-      INSERT INTO refresh_tokens (id, user_id, family_id, token_hash, expires_at, synced_at)
-      SELECT ${newId()}, user_id, family_id, ${next_token_hash}, now() + interval '30 days', now()
-      FROM rotated
-      RETURNING user_id, family_id
-    `)
-  }
-
-  async rotateRetryToken(
-    id: string,
-    next_token_hash: string,
-  ): Promise<{ user_id: string; family_id: string } | null> {
-    return this.rotate(sql`
-      WITH rotated AS (
-        UPDATE refresh_tokens
-        SET replaced_at = now(), retry_used = true, synced_at = now()
-        WHERE id = ${id}
-          AND replaced_at IS NOT NULL
-          AND replaced_at > now() - interval '90 seconds'
-          AND retry_used = false
-          AND revoked_at IS NULL
-          AND expires_at > now()
-        RETURNING user_id, family_id
-      )
-      INSERT INTO refresh_tokens (id, user_id, family_id, token_hash, expires_at, synced_at)
-      SELECT ${newId()}, user_id, family_id, ${next_token_hash}, now() + interval '30 days', now()
-      FROM rotated
-      RETURNING user_id, family_id
-    `)
-  }
-
-  private async rotate(
-    query: ReturnType<typeof sql>,
-  ): Promise<{ user_id: string; family_id: string } | null> {
-    const result = (await getDb().execute<{ user_id: string; family_id: string }>(query)) as QueryWithRows<{
-      user_id: string
-      family_id: string
-    }>
-    return result.rows[0] ?? null
-  }
-
-  async revokeFamily(family_id: string): Promise<void> {
-    await getDb()
-      .update(refresh_tokens)
-      .set({ revoked_at: sql`now()`, synced_at: sql`now()` })
-      .where(and(eq(refresh_tokens.family_id, family_id), isNull(refresh_tokens.revoked_at)))
-  }
-
-  async resetPasswordAndRevoke(userId: string, password_hash: string): Promise<void> {
-    await getDb().batch([
-      getDb()
-        .update(users)
-        .set({ password_hash, updated_at: sql`now()`, synced_at: sql`now()` })
-        .where(eq(users.id, userId)),
-      getDb()
-        .update(refresh_tokens)
-        .set({ revoked_at: sql`now()`, synced_at: sql`now()` })
-        .where(and(eq(refresh_tokens.user_id, userId), isNull(refresh_tokens.revoked_at))),
-    ])
   }
 }
 
@@ -382,27 +269,15 @@ export class DbSyncRepository implements SyncRepository {
   }
 }
 
-export const authRepository = new DbAuthRepository()
+export const claimRepository = new DbClaimRepository()
 export const syncRepository = new DbSyncRepository()
 
 /** Retensi oportunistik: dijalankan lewat `npm run db:cleanup`, tanpa cron. */
-export async function cleanupExpiredData(): Promise<{
-  loginAttempts: number
-  refreshTokens: number
-}> {
+export async function cleanupExpiredData(): Promise<{ claimAttempts: number }> {
   const attempts = await getDb()
-    .delete(login_attempts)
-    .where(sql`${login_attempts.created_at} < now() - interval '24 hours'`)
-    .returning({ id: login_attempts.id })
+    .delete(claim_attempts)
+    .where(sql`${claim_attempts.created_at} < now() - interval '24 hours'`)
+    .returning({ id: claim_attempts.id })
 
-  const tokens = await getDb()
-    .delete(refresh_tokens)
-    .where(sql`
-      (${refresh_tokens.revoked_at} IS NOT NULL OR ${refresh_tokens.expires_at} < now())
-      AND coalesce(${refresh_tokens.revoked_at}, ${refresh_tokens.expires_at})
-        < now() - interval '7 days'
-    `)
-    .returning({ id: refresh_tokens.id })
-
-  return { loginAttempts: attempts.length, refreshTokens: tokens.length }
+  return { claimAttempts: attempts.length }
 }

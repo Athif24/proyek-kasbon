@@ -19,62 +19,32 @@ export const users = pgTable(
   {
     id: text('id').primaryKey(),
     user_id: text('user_id').notNull(),
+    firebase_uid: text('firebase_uid').notNull(),
     nama: text('nama').notNull(),
     email: text('email').notNull(),
     nomor_wa: text('nomor_wa'),
-    password_hash: text('password_hash').notNull(),
     created_at: timestamptz('created_at').notNull().defaultNow(),
     updated_at: timestamptz('updated_at').notNull().defaultNow(),
     synced_at: timestamptz('synced_at').notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex('users_email_idx').on(table.email),
+    uniqueIndex('users_firebase_uid_idx').on(table.firebase_uid),
     uniqueIndex('users_user_id_idx').on(table.user_id),
     index('users_user_synced_idx').on(table.user_id, table.synced_at, table.id),
   ],
 )
 
-export const refresh_tokens = pgTable(
-  'refresh_tokens',
+export const claim_attempts = pgTable(
+  'claim_attempts',
   {
     id: text('id').primaryKey(),
-    user_id: text('user_id').notNull(),
-    family_id: text('family_id').notNull(),
-    token_hash: text('token_hash').notNull(),
-    replaced_at: timestamptz('replaced_at'),
-    retry_used: boolean('retry_used').notNull().default(false),
-    revoked_at: timestamptz('revoked_at'),
-    expires_at: timestamptz('expires_at').notNull(),
-    created_at: timestamptz('created_at').notNull().defaultNow(),
-    synced_at: timestamptz('synced_at').notNull().defaultNow(),
-  },
-  (table) => [
-    uniqueIndex('refresh_tokens_hash_idx').on(table.token_hash),
-    index('refresh_tokens_user_synced_idx').on(table.user_id, table.synced_at, table.id),
-    index('refresh_tokens_family_idx').on(table.family_id),
-  ],
-)
-
-export const login_attempts = pgTable(
-  'login_attempts',
-  {
-    id: text('id').primaryKey(),
-    user_id: text('user_id'),
-    email: text('email'),
+    firebase_uid: text('firebase_uid').notNull(),
     ip: text('ip'),
-    kind: text('kind').notNull().default('login'),
-    success: boolean('success').notNull().default(false),
     created_at: timestamptz('created_at').notNull().defaultNow(),
-    synced_at: timestamptz('synced_at').notNull().defaultNow(),
   },
   (table) => [
-    index('login_attempts_user_synced_idx').on(table.user_id, table.synced_at, table.id),
-    index('login_attempts_lookup_idx').on(
-      table.kind,
-      table.email,
-      table.ip,
-      table.created_at,
-    ),
+    index('claim_attempts_uid_created_idx').on(table.firebase_uid, table.created_at),
+    index('claim_attempts_ip_created_idx').on(table.ip, table.created_at),
   ],
 )
 
@@ -128,6 +98,6 @@ export const payments = pgTable(
 )
 
 export type UserRow = typeof users.$inferSelect
-export type RefreshTokenRow = typeof refresh_tokens.$inferSelect
+export type ClaimAttemptRow = typeof claim_attempts.$inferSelect
 export type DebtRow = typeof debts.$inferSelect
 export type PaymentRow = typeof payments.$inferSelect

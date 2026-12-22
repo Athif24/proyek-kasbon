@@ -15,5 +15,11 @@ export const badRequest = (message: string, code = 'INVALID_REQUEST') =>
 export const unauthorized = (message: string, code = 'UNAUTHORIZED') =>
   new AppError(401, code, message)
 
+export const forbidden = (message: string, code = 'FORBIDDEN') =>
+  new AppError(403, code, message)
+
 export const tooMany = (message: string, code = 'RATE_LIMITED') =>
   new AppError(429, code, message)
+
+export const serviceUnavailable = (message: string, code = 'SERVICE_UNAVAILABLE') =>
+  new AppError(503, code, message)

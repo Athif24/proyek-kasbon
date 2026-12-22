@@ -1,23 +1,31 @@
 ﻿import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
-import { authRepository, syncRepository } from './db/repositories.js'
+import { claimRepository, syncRepository } from './db/repositories.js'
+import {
+  createAuthMiddleware,
+  type AuthMiddlewareOptions,
+  type AuthVariables,
+} from './middleware/auth-middleware.js'
 import { notFound, onError } from './middleware/error-middleware.js'
-import type { AuthVariables } from './middleware/auth-middleware.js'
 import { createAuthRoutes } from './routes/auth.js'
 import { createMeRoutes } from './routes/me.js'
 import { createSyncRoutes } from './routes/sync.js'
-import { AuthService } from './services/auth-service.js'
+import { ClaimService } from './services/claim-service.js'
 import { SyncService } from './services/sync-service.js'
 
 export interface AppDependencies {
-  authService?: AuthService
+  claimService?: ClaimService
   syncService?: SyncService
+  authMiddleware?: AuthMiddlewareOptions
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
-  const authService = dependencies.authService ?? new AuthService(authRepository)
+  const claimService = dependencies.claimService ?? new ClaimService(claimRepository)
   const syncService = dependencies.syncService ?? new SyncService(syncRepository)
+  const { requireFirebaseAuth, requireClaimedUser } = createAuthMiddleware(
+    dependencies.authMiddleware,
+  )
   const app = new Hono<{ Variables: AuthVariables }>()
 
   app.use(
@@ -35,9 +43,9 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.notFound(notFound)
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
-  app.route('/auth', createAuthRoutes(authService))
-  app.route('/me', createMeRoutes(authService))
-  app.route('/sync', createSyncRoutes(syncService))
+  app.route('/auth', createAuthRoutes(claimService, requireFirebaseAuth))
+  app.route('/me', createMeRoutes(claimService, requireClaimedUser))
+  app.route('/sync', createSyncRoutes(syncService, requireClaimedUser))
 
   return app
 }
