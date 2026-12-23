@@ -14,6 +14,13 @@ class AppSettingKeys {
   static const String profileSyncUid = 'profile_sync_uid';
   static const String pendingProfileNama = 'pending_profile_nama';
   static const String pendingProfileNomorWa = 'pending_profile_nomor_wa';
+
+  // Status sinkronisasi lokal (bukan data cadangan).
+  static const String syncCursor = 'sync_cursor';
+  static const String syncLastSuccessAt = 'sync_last_success_at';
+  static const String syncLastErrorCode = 'sync_last_error_code';
+  static const String syncLastErrorMessage = 'sync_last_error_message';
+  static const String syncBlockedRows = 'sync_blocked_rows';
 }
 
 class AppSettingDefaults {
@@ -58,6 +65,11 @@ class AppSettingsData {
     this.profileSyncUid,
     this.pendingProfileNama,
     this.pendingProfileNomorWa,
+    this.syncCursor,
+    this.syncLastSuccessAt,
+    this.syncLastErrorCode,
+    this.syncLastErrorMessage,
+    this.syncBlockedRows,
   });
 
   final bool notificationsEnabled;
@@ -78,6 +90,15 @@ class AppSettingsData {
   final String? pendingProfileNama;
   final String? pendingProfileNomorWa;
 
+  /// Kursor pull opaque dari server (base64url). Null = mulai dari awal.
+  final String? syncCursor;
+  /// ISO UTC waktu sinkron terakhir yang berhasil.
+  final String? syncLastSuccessAt;
+  final String? syncLastErrorCode;
+  final String? syncLastErrorMessage;
+  /// JSON daftar baris yang ditolak server, agar tidak dikirim ulang terus.
+  final String? syncBlockedRows;
+
   factory AppSettingsData.defaults() => const AppSettingsData(
     notificationsEnabled: AppSettingDefaults.notificationsEnabled,
     reminderHour: AppSettingDefaults.reminderHour,
@@ -90,6 +111,11 @@ class AppSettingsData {
     profileSyncUid: null,
     pendingProfileNama: null,
     pendingProfileNomorWa: null,
+    syncCursor: null,
+    syncLastSuccessAt: null,
+    syncLastErrorCode: null,
+    syncLastErrorMessage: null,
+    syncBlockedRows: null,
   );
 
   AppSettingsData copyWith({
@@ -104,6 +130,11 @@ class AppSettingsData {
     Object? profileSyncUid = _sentinel,
     Object? pendingProfileNama = _sentinel,
     Object? pendingProfileNomorWa = _sentinel,
+    Object? syncCursor = _sentinel,
+    Object? syncLastSuccessAt = _sentinel,
+    Object? syncLastErrorCode = _sentinel,
+    Object? syncLastErrorMessage = _sentinel,
+    Object? syncBlockedRows = _sentinel,
   }) {
     return AppSettingsData(
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
@@ -125,6 +156,21 @@ class AppSettingsData {
       pendingProfileNomorWa: pendingProfileNomorWa == _sentinel
           ? this.pendingProfileNomorWa
           : pendingProfileNomorWa as String?,
+      syncCursor: syncCursor == _sentinel
+          ? this.syncCursor
+          : syncCursor as String?,
+      syncLastSuccessAt: syncLastSuccessAt == _sentinel
+          ? this.syncLastSuccessAt
+          : syncLastSuccessAt as String?,
+      syncLastErrorCode: syncLastErrorCode == _sentinel
+          ? this.syncLastErrorCode
+          : syncLastErrorCode as String?,
+      syncLastErrorMessage: syncLastErrorMessage == _sentinel
+          ? this.syncLastErrorMessage
+          : syncLastErrorMessage as String?,
+      syncBlockedRows: syncBlockedRows == _sentinel
+          ? this.syncBlockedRows
+          : syncBlockedRows as String?,
     );
   }
 

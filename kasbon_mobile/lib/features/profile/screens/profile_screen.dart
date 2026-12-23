@@ -18,6 +18,7 @@ import '../../../widgets/ui_header.dart';
 import '../../../widgets/ui_status_pill.dart';
 import '../../../widgets/ui_switch.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../sync/providers/sync_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -47,6 +48,7 @@ class _ProfileBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final syncState = ref.watch(syncControllerProvider);
     final displayName = _displayName(user);
     final email = user?.email ?? '-';
     final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
@@ -120,6 +122,19 @@ class _ProfileBody extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
+                _SettingRow(
+                  key: const Key('profile-sync'),
+                  icon: Icons.cloud_sync_outlined,
+                  iconBg: const Color(0xFFDDEFE5),
+                  iconColor: AppColors.piutang,
+                  label: 'Sinkronisasi',
+                  trailing: Text(
+                    syncState.statusLabel,
+                    style: AppTypography.secondary,
+                  ),
+                  onTap: () => _showSyncSheet(context),
+                ),
+                const _Divider(),
                 _SettingRow(
                   key: const Key('profile-backup-export'),
                   icon: Icons.folder_outlined,
@@ -292,7 +307,7 @@ class _ProfileBody extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text('Catatan di HP ini tetap disimpan.'),
+        content: const Text('Catatan di HP ini akan dihapus dan bisa diambil lagi saat masuk.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
           TextButton(
@@ -302,9 +317,203 @@ class _ProfileBody extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref.read(authControllerProvider.notifier).signOut();
-    if (context.mounted) context.go(RoutePaths.login);
+    if (confirmed != true || !context.mounted) return;
+
+    final controller = ref.read(syncControllerProvider.notifier);
+    // Hentikan pemicu & tunggu sinkron yang sedang berjalan sebelum menghapus.
+    final outcome = await _withLogoutProgress(
+      context,
+      () async {
+        await controller.prepareForLogout();
+        return controller.runFinalSync();
+      },
+    );
+    if (!context.mounted) return;
+    if (outcome.ok && !outcome.hasUnsent) {
+      await _finishLogout(context, ref, controller);
+      return;
+    }
+
+    final proceedAnyway = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Catatan belum terkirim'),
+        content: const Text('Ada catatan yang belum terkirim. Jika keluar, catatan itu hilang.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Tetap keluar', style: TextStyle(color: AppColors.hutang)),
+          ),
+        ],
+      ),
+    );
+    if (proceedAnyway != true) {
+      controller.resumeTriggers();
+      return;
+    }
+    if (!context.mounted) return;
+    await _finishLogout(context, ref, controller);
+  }
+
+  /// Dialog proses yang tidak bisa ditutup, termasuk lewat tombol Back,
+  /// selama sinkron terakhir dan penghapusan data lokal berlangsung.
+  Future<T> _withLogoutProgress<T>(
+    BuildContext context,
+    Future<T> Function() work,
+  ) async {
+    BuildContext? progressContext;
+    final progress = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (dialogContext) {
+        progressContext = dialogContext;
+        return PopScope<void>(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                const SizedBox(width: 16),
+                const Expanded(child: Text('Menyiapkan keluar...')),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    try {
+      return await work();
+    } finally {
+      final pc = progressContext;
+      if (pc != null && pc.mounted) Navigator.of(pc).pop();
+      await progress;
+    }
+  }
+
+  Future<void> _finishLogout(
+    BuildContext context,
+    WidgetRef ref,
+    SyncController controller,
+  ) async {
+    final cleaned = await _withLogoutProgress(
+      context,
+      () => _wipeAndSignOut(ref, controller),
+    );
+    if (!context.mounted) return;
+    if (cleaned) {
+      context.go(RoutePaths.login);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengakhiri sesi. Coba lagi.')),
+      );
+    }
+  }
+
+  /// Mengembalikan true bila penghapusan & signOut berhasil.
+  Future<bool> _wipeAndSignOut(
+    WidgetRef ref,
+    SyncController controller,
+  ) async {
+    try {
+      await ref.read(notificationServiceProvider).cancelAll();
+      await ref.read(syncStoreProvider).wipeLocalData();
+      await ref.read(appSettingsProvider.notifier).refresh();
+      await ref.read(authControllerProvider.notifier).signOut();
+      // Aktifkan pemicu lagi & bersihkan status agar login ulang tanpa restart
+      // langsung menarik data dari server.
+      controller.resetAfterSignOut();
+      return true;
+    } catch (_) {
+      controller.resumeTriggers();
+      return false;
+    }
+  }
+
+  Future<void> _showSyncSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppDimens.sheetTopRadius)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Consumer(
+            builder: (context, ref, _) {
+              final state = ref.watch(syncControllerProvider);
+              final blockedMessage = syncBlockedMessage(state);
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(color: AppColors.garis, borderRadius: BorderRadius.circular(99)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(child: Text('Sinkronisasi', style: AppTypography.sectionTitle)),
+                        IconButton(onPressed: () => Navigator.of(sheetContext).pop(), icon: const Icon(Icons.close), tooltip: 'Tutup'),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    UiStatusPill(
+                      label: state.statusLabel,
+                      tone: state.errorCode != null || state.blockedCount > 0
+                          ? UiPillTone.terlambat
+                          : state.isSyncing
+                              ? UiPillTone.netral
+                              : UiPillTone.aktif,
+                    ),
+                    const SizedBox(height: 16),
+                    if (state.errorMessage != null) ...[
+                      _TipRow(title: 'Status terakhir', body: state.errorMessage!),
+                      const SizedBox(height: 12),
+                    ],
+                    // Tetap tampilkan penjelasan bila masih ada baris terblokir
+                    // walaupun siklus terakhir tidak punya error baru.
+                    if (blockedMessage != null) ...[
+                      _TipRow(title: 'Catatan ditolak server', body: blockedMessage),
+                      const SizedBox(height: 12),
+                    ],
+                    _TipRow(
+                      title: 'Catatan belum terkirim',
+                      body: '${state.pendingCount} catatan menunggu dikirim.',
+                    ),
+                    const SizedBox(height: 20),
+                    UiButton(
+                      label: 'Sinkronkan sekarang',
+                      onPressed: state.isSyncing
+                          ? null
+                          : () {
+                              Navigator.of(sheetContext).pop();
+                              ref.read(syncControllerProvider.notifier).triggerNow();
+                            },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _showNotificationPermissionSheet(BuildContext context) async {

@@ -12,6 +12,7 @@ import 'core/services/notification_service.dart';
 import 'core/services/service_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_gate_provider.dart';
+import 'features/sync/providers/sync_provider.dart';
 import 'routes/app_router.dart';
 import 'routes/route_names.dart';
 
@@ -44,7 +45,8 @@ class KasbonApp extends ConsumerStatefulWidget {
   ConsumerState<KasbonApp> createState() => _KasbonAppState();
 }
 
-class _KasbonAppState extends ConsumerState<KasbonApp> {
+class _KasbonAppState extends ConsumerState<KasbonApp>
+    with WidgetsBindingObserver {
   GoRouter? _ownedRouter;
   bool _authGateWired = false;
 
@@ -53,6 +55,7 @@ class _KasbonAppState extends ConsumerState<KasbonApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.router == null) {
       final payload = widget.initialNotificationPayload;
       final initialLocation =
@@ -89,17 +92,43 @@ class _KasbonAppState extends ConsumerState<KasbonApp> {
     if (!_authGateWired) return;
     try {
       await ref.read(authGateProvider.notifier).initialize();
+      _triggerSyncIfOwnerAllowed();
     } catch (_) {
       // jangan blokir; guard akan tetap menahan rute saat belum siap.
     }
   }
 
+  void _triggerSyncIfOwnerAllowed() {
+    if (!_authGateWired || !mounted) return;
+    try {
+      if (!ref.read(authGateProvider).state.isOwnerAllowed) return;
+      // Latar, tidak memblokir UI; controller menjaga agar tidak jalan ganda.
+      unawaited(
+        () async {
+          try {
+            await ref.read(syncControllerProvider.notifier).triggerNow();
+          } catch (_) {}
+        }(),
+      );
+    } catch (_) {}
+  }
+
   void _onGateChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _triggerSyncIfOwnerAllowed();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _triggerSyncIfOwnerAllowed();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (_authGateWired) {
       try {
         ref.read(authGateProvider).removeListener(_onGateChanged);
@@ -111,6 +140,8 @@ class _KasbonAppState extends ConsumerState<KasbonApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Aktifkan pemantauan perubahan tabel Drift sepanjang aplikasi hidup.
+    ref.watch(dataChangeSyncTriggerProvider);
     return NotificationTapListener(
       router: _router,
       initialNotificationPayload: widget.initialNotificationPayload,

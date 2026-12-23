@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import '../database/app_database.dart';
+import '../database/daos/debt_dao.dart';
+import '../database/daos/payment_dao.dart';
 import '../services/reminder_scheduler.dart';
 import '../settings/app_settings.dart';
 import '../settings/data/settings_repository.dart';
@@ -60,6 +62,11 @@ class BackupRepository {
         if (action.action == MergeAction.lewati) continue;
         await _db.into(_db.payments).insertOnConflictUpdate(action.companion);
       }
+      // Semua baris (termasuk yang sudah ada sebelum pemulihan) ditandai dirty
+      // dan kursor direset agar seluruh data ikut terunggah ke server.
+      await DebtDao(_db).markAllDirty();
+      await PaymentDao(_db).markAllDirty();
+      await _settings.resetSyncProgress();
     });
 
     final settingsFile = data.settings;

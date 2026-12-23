@@ -52,6 +52,17 @@ class SettingsRepository {
         map,
         AppSettingKeys.pendingProfileNomorWa,
       ),
+      syncCursor: _readNullableString(map, AppSettingKeys.syncCursor),
+      syncLastSuccessAt: _readNullableString(
+        map,
+        AppSettingKeys.syncLastSuccessAt,
+      ),
+      syncLastErrorCode: _readNullableString(map, AppSettingKeys.syncLastErrorCode),
+      syncLastErrorMessage: _readNullableString(
+        map,
+        AppSettingKeys.syncLastErrorMessage,
+      ),
+      syncBlockedRows: _readNullableString(map, AppSettingKeys.syncBlockedRows),
     );
   }
 
@@ -60,8 +71,9 @@ class SettingsRepository {
 
   /// Terapkan nilai pengingat & template dari berkas cadangan.
   /// Dipakai oleh pemulihan setelah gabung data berhasil.
-  /// SENGAJA tidak menyentuh key auth/profil lokal (owner_uid, profile_sync_uid,
-  /// pending_profile_*), agar pemulihan tidak menimpa/ menghapus kepemilikan.
+  /// SENGAJA tidak menyentuh key auth/profil/sinkron lokal (owner_uid,
+  /// profile_sync_uid, pending_profile_*, sync_*), agar pemulihan tidak menimpa
+  /// atau menghapus kepemilikan maupun progres sinkronisasi.
   Future<void> applyFromBackup(AppSettingsData values) async {
     final now = _nowIso();
     await _dao.upsert(
@@ -140,6 +152,39 @@ class SettingsRepository {
   Future<void> clearPendingProfile() async {
     await _dao.deleteByKey(AppSettingKeys.pendingProfileNama);
     await _dao.deleteByKey(AppSettingKeys.pendingProfileNomorWa);
+  }
+
+  Future<void> setSyncCursor(String? cursor) =>
+      _setNullable(AppSettingKeys.syncCursor, cursor);
+
+  Future<void> setSyncLastSuccessAt(String? isoUtc) =>
+      _setNullable(AppSettingKeys.syncLastSuccessAt, isoUtc);
+
+  Future<void> setSyncError({String? code, String? message}) async {
+    await _setNullable(AppSettingKeys.syncLastErrorCode, code);
+    await _setNullable(AppSettingKeys.syncLastErrorMessage, message);
+  }
+
+  Future<void> setSyncBlockedRows(String? encoded) =>
+      _setNullable(AppSettingKeys.syncBlockedRows, encoded);
+
+  /// Reset kursor, error, dan daftar baris tertolak (dipakai setelah pemulihan
+  /// cadangan agar semua baris diunggah ulang dari awal).
+  Future<void> resetSyncProgress() async {
+    await setSyncCursor(null);
+    await setSyncLastSuccessAt(null);
+    await setSyncError();
+    await setSyncBlockedRows(null);
+  }
+
+  /// Hapus seluruh state akun & sinkronisasi lokal saat Keluar.
+  /// SENGAJA tidak menyentuh preferensi pengingat & template pesan.
+  Future<void> clearLocalAccountState() async {
+    await _dao.deleteByKey(AppSettingKeys.ownerUid);
+    await _dao.deleteByKey(AppSettingKeys.ownerEmail);
+    await _dao.deleteByKey(AppSettingKeys.profileSyncUid);
+    await clearPendingProfile();
+    await resetSyncProgress();
   }
 
   Future<void> _set(String key, String value) async {

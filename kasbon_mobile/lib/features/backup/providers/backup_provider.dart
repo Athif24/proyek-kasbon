@@ -10,6 +10,7 @@ import '../../../core/settings/providers/settings_provider.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../debts/data/debt_repository.dart';
 import '../../debts/data/payment_repository.dart';
+import '../../sync/providers/sync_provider.dart';
 
 final backupRepositoryProvider = Provider<BackupRepository>((ref) {
   return BackupRepository(
@@ -64,12 +65,22 @@ class BackupController extends Notifier<RestoreResult?> {
   }
 
   /// Data sudah divalidasi UI sebelum memanggil ini.
+  /// Sinkron aktif ditunggu & pemicu dijeda selama pemulihan agar tidak
+  /// menginterupsi transaksi; pemicu diaktifkan lagi juga bila gagal.
   Future<RestoreResult> pulihkan(BackupData data) async {
-    final result = await ref.read(backupRepositoryProvider).pulihkan(data);
+    final sync = ref.read(syncControllerProvider.notifier);
+    await sync.pauseAndAwaitActiveRun();
+    try {
+      final result = await ref.read(backupRepositoryProvider).pulihkan(data);
 
-    await ref.read(appSettingsProvider.notifier).refresh();
+      await ref.read(appSettingsProvider.notifier).refresh();
+      await sync.refreshStatus();
 
-    state = result;
-    return result;
+      state = result;
+      return result;
+    } finally {
+      sync.resumeTriggers();
+      sync.scheduleOnDataChange();
+    }
   }
 }

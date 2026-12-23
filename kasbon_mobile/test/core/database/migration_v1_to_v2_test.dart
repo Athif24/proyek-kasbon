@@ -6,6 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'package:kasbon_mobile/core/database/app_database.dart';
+import 'package:kasbon_mobile/core/settings/data/settings_repository.dart';
+import 'package:kasbon_mobile/features/sync/data/sync_repository.dart';
+import 'package:kasbon_mobile/features/sync/data/sync_service.dart';
+import '../../features/sync/test_fakes.dart';
 
 void main() {
   group('Migrasi database', () {
@@ -107,6 +111,62 @@ VALUES ('p1','d1',50000,'2026-12-10','2026-12-10T00:00:00Z','2026-12-10T00:00:00
           );
       final settings = await db.select(db.appSettings).get();
       expect(settings.single.key, 'notifications_enabled');
+    });
+
+    test('setelah upgrade v1 -> v2, data lama dirty ikut tersinkron & key sync tersimpan',
+        () async {
+      final dir = Directory.systemTemp.createTempSync('kasbon_db_sync_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/kasbon.db');
+
+      final raw = sqlite3.open(file.path);
+      raw.execute('PRAGMA user_version = 1');
+      raw.execute('''
+CREATE TABLE debts (
+  id TEXT NOT NULL PRIMARY KEY, arah TEXT NOT NULL, nama TEXT NOT NULL,
+  nomor_wa TEXT, nominal_total INTEGER NOT NULL, tanggal_pinjam TEXT NOT NULL,
+  jatuh_tempo TEXT NOT NULL, catatan TEXT, pengingat_h3 INTEGER NOT NULL DEFAULT 0,
+  pengingat_h1 INTEGER NOT NULL DEFAULT 0, pengingat_h0 INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT,
+  is_dirty INTEGER NOT NULL DEFAULT 1
+)
+''');
+      raw.execute('''
+CREATE TABLE payments (
+  id TEXT NOT NULL PRIMARY KEY, debt_id TEXT NOT NULL, nominal INTEGER NOT NULL,
+  tanggal TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  deleted_at TEXT, is_dirty INTEGER NOT NULL DEFAULT 1
+)
+''');
+      raw.execute("""
+INSERT INTO debts (id, arah, nama, nomor_wa, nominal_total, tanggal_pinjam, jatuh_tempo, catatan,
+ pengingat_h3, pengingat_h1, pengingat_h0, created_at, updated_at, deleted_at, is_dirty)
+VALUES ('d1','piutang','Budi',NULL,100000,'2026-12-01','2026-12-20',NULL,1,1,1,
+ '2026-12-01T00:00:00Z','2026-12-01T00:00:00Z',NULL,1)
+""");
+      raw.execute("""
+INSERT INTO payments (id, debt_id, nominal, tanggal, created_at, updated_at, deleted_at, is_dirty)
+VALUES ('p1','d1',50000,'2026-12-10','2026-12-10T00:00:00Z','2026-12-10T00:00:00Z',NULL,1)
+""");
+      raw.close();
+
+      final db = AppDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      final settings = SettingsRepository(db);
+      final store = DriftSyncStore(db, settings);
+      final api = FakeSyncApi();
+
+      final result = await SyncEngine(
+        store: store,
+        api: api,
+        getIdToken: () async => 'token',
+        ensureProfile: () async => true,
+      ).run();
+
+      expect(result.ok, isTrue);
+      expect(api.pushCalls.single.debts.map((d) => d.id), ['d1']);
+      expect(api.pushCalls.single.payments.map((p) => p.id), ['p1']);
+      expect((await settings.get()).syncLastSuccessAt, isNotNull);
     });
   });
 }
