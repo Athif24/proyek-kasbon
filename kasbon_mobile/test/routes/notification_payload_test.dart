@@ -27,6 +27,15 @@ class FakeNotificationApi implements NotificationApi {
   Future<void> initialize() async {}
 
   @override
+  Future<bool?> requestPermission() => requestNotificationsPermissionOnce();
+
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<void> openExactAlarmSettings() async {}
+
+  @override
   Future<bool?> requestNotificationsPermissionOnce() async => true;
 
   @override
@@ -64,6 +73,44 @@ void main() {
   test('helper path mengganti :id dengan payload', () {
     expect(RoutePaths.debtDetailPath('abc-123'), '/debts/abc-123');
     expect(RoutePaths.debtDetailPath('a b'), '/debts/a%20b');
+  });
+
+  group('keputusan cold start notifikasi (logika murni)', () {
+    test('gate belum initialized -> tunggu (jangan buka detail)', () {
+      final d = decideColdStartNotification(
+        requireAuthGate: true,
+        gateInitialized: false,
+        ownerAllowed: false,
+      );
+      expect(d, ColdStartNotificationDecision.waitForGate);
+    });
+
+    test('gate initialized tapi belum login/owner tidak cocok -> abaikan payload', () {
+      final d = decideColdStartNotification(
+        requireAuthGate: true,
+        gateInitialized: true,
+        ownerAllowed: false,
+      );
+      expect(d, ColdStartNotificationDecision.ignorePayload);
+    });
+
+    test('gate initialized dan owner cocok -> buka detail', () {
+      final d = decideColdStartNotification(
+        requireAuthGate: true,
+        gateInitialized: true,
+        ownerAllowed: true,
+      );
+      expect(d, ColdStartNotificationDecision.openDetail);
+    });
+
+    test('tanpa gate (mis. test/router injection) -> buka detail', () {
+      final d = decideColdStartNotification(
+        requireAuthGate: false,
+        gateInitialized: false,
+        ownerAllowed: false,
+      );
+      expect(d, ColdStartNotificationDecision.openDetail);
+    });
   });
 
   testWidgets('payload notifikasi saat app tertutup membuka Detail', (tester) async {

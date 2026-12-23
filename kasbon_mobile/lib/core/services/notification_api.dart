@@ -18,6 +18,15 @@ abstract class NotificationApi {
   /// null = tidak dapat ditentukan.
   Future<bool?> areNotificationsEnabled();
 
+  /// Alias agar sesuai pemakaian layar profil.
+  Future<bool?> requestPermission() => requestNotificationsPermissionOnce();
+
+  /// Buka pengaturan notifikasi aplikasi (best-effort, default no-op).
+  Future<void> openNotificationSettings() async {}
+
+  /// Buka pengaturan alarm tepat waktu (best-effort, default no-op).
+  Future<void> openExactAlarmSettings() async {}
+
   Future<void> schedule(ReminderJadwal jadwal);
 
   Future<void> cancelDebt(String debtId);

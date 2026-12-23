@@ -19,6 +19,8 @@ Future<void> showPaymentFormSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     builder: (context) => _PaymentFormSheet(
       debtId: debtId,

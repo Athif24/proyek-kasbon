@@ -153,33 +153,38 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
         isPiutang ? _piutangController : _hutangController;
     final focus = isPiutang ? _piutangFocus : _hutangFocus;
     final error = isPiutang ? _errorPiutang : _errorHutang;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Column(
-          children: [
-            ScreenHeader(
-              title: 'Template pesan',
-              titleStyle: AppTypography.screenTitle.copyWith(fontSize: 22),
-              leading: UiRoundButton(
-                icon: Icons.arrow_back,
-                semanticLabel: 'Kembali',
-                onPressed: () => Navigator.of(context).pop(),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: bottomInset + AppDimens.cardPadding),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenHeader(
+                title: 'Template pesan',
+                titleStyle: AppTypography.screenTitle.copyWith(fontSize: 22),
+                leading: UiRoundButton(
+                  icon: Icons.arrow_back,
+                  semanticLabel: 'Kembali',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.screenPadding,
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimens.screenPadding,
+                ),
+                child: UiSegmentedControl(
+                  labels: const ['Piutang', 'Hutang saya'],
+                  selectedIndex: _indeks,
+                  onChanged: (index) => setState(() => _indeks = index),
+                ),
               ),
-              child: UiSegmentedControl(
-                labels: const ['Piutang', 'Hutang saya'],
-                selectedIndex: _indeks,
-                onChanged: (index) => setState(() => _indeks = index),
-              ),
-            ),
-            const SizedBox(height: AppDimens.mediumGap),
-            Expanded(
-              child: SingleChildScrollView(
+              const SizedBox(height: AppDimens.mediumGap),
+              Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimens.screenPadding,
                 ),
@@ -196,36 +201,36 @@ class _WaTemplateEditorScreenState extends ConsumerState<WaTemplateEditorScreen>
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppDimens.screenPadding,
-                AppDimens.mediumGap,
-                AppDimens.screenPadding,
-                MediaQuery.viewInsetsOf(context).bottom + AppDimens.cardPadding,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimens.screenPadding,
+                  AppDimens.mediumGap,
+                  AppDimens.screenPadding,
+                  0,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    UiButton(
+                      key: const Key('wa-template-save'),
+                      label: 'Simpan template',
+                      isLoading: _menyimpan,
+                      onPressed: _menyimpan || _mengembalikan ? null : _simpan,
+                    ),
+                    const SizedBox(height: 10),
+                    UiButton(
+                      key: const Key('wa-template-reset'),
+                      label: 'Kembalikan ke bawaan',
+                      variant: UiButtonVariant.secondary,
+                      isLoading: _mengembalikan,
+                      onPressed:
+                          _menyimpan || _mengembalikan ? null : _kembalikanBawaan,
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  UiButton(
-                    key: const Key('wa-template-save'),
-                    label: 'Simpan template',
-                    isLoading: _menyimpan,
-                    onPressed: _menyimpan || _mengembalikan ? null : _simpan,
-                  ),
-                  const SizedBox(height: 10),
-                  UiButton(
-                    key: const Key('wa-template-reset'),
-                    label: 'Kembalikan ke bawaan',
-                    variant: UiButtonVariant.secondary,
-                    isLoading: _mengembalikan,
-                    onPressed:
-                        _menyimpan || _mengembalikan ? null : _kembalikanBawaan,
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

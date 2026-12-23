@@ -82,6 +82,14 @@ class NotificationService implements NotificationApi {
     );
   }
 
+  @override
+  Future<bool?> requestPermission() => requestNotificationsPermissionOnce();
+
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<void> openExactAlarmSettings() async {}
   NotificationDetails get _details => NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,

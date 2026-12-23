@@ -91,6 +91,8 @@ class _DetailBody extends ConsumerWidget {
                 semanticLabel: 'Menu',
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
+                  useRootNavigator: true,
+                  useSafeArea: true,
                   backgroundColor: Colors.transparent,
                   isScrollControlled: true,
                   builder: (_) => _DetailMenuSheet(debtId: debtId, item: item),

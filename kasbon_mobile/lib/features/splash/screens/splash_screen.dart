@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../routes/route_names.dart';
 import '../../../widgets/ui_button.dart';
+import '../../auth/providers/auth_gate_provider.dart';
+import '../../auth/providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -43,7 +47,31 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
       setState(() => _loading = false);
-      context.go(RoutePaths.home);
+
+      // 6A: tentukan tujuan berdasarkan auth/owner gate (best-effort).
+      String destination = RoutePaths.home;
+      try {
+        final gate = ref.read(authGateProvider);
+        if (!gate.state.initialized) {
+          await ref.read(authGateProvider.notifier).initialize();
+        }
+        if (!mounted) return;
+        final state = ref.read(authGateProvider).state;
+        if (state.isOwnerAllowed) {
+          // Sinkron profil di latar: jangan menunggu, error ditelan, pending tetap.
+          unawaited(
+            ref.read(profileSyncServiceProvider).syncIfNeeded().catchError((_) {}),
+          );
+          destination = RoutePaths.home;
+        } else {
+          destination = RoutePaths.login;
+        }
+      } catch (_) {
+        // Firebase belum siap (mis. test) -> fallback beranda seperti perilaku lama.
+        destination = RoutePaths.home;
+      }
+      if (!mounted) return;
+      context.go(destination);
     } catch (_) {
       if (!mounted) return;
       setState(() {

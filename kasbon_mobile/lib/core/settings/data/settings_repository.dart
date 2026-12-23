@@ -1,4 +1,4 @@
-﻿import '../../database/app_database.dart';
+import '../../database/app_database.dart';
 import '../../database/daos/settings_dao.dart';
 import '../app_settings.dart';
 
@@ -41,6 +41,17 @@ class SettingsRepository {
         AppSettingDefaults.waTemplateHutang,
       ),
       lastBackupAt: map[AppSettingKeys.lastBackupAt],
+      ownerUid: _readNullableString(map, AppSettingKeys.ownerUid),
+      ownerEmail: _readNullableString(map, AppSettingKeys.ownerEmail),
+      profileSyncUid: _readNullableString(map, AppSettingKeys.profileSyncUid),
+      pendingProfileNama: _readNullableString(
+        map,
+        AppSettingKeys.pendingProfileNama,
+      ),
+      pendingProfileNomorWa: _readNullableString(
+        map,
+        AppSettingKeys.pendingProfileNomorWa,
+      ),
     );
   }
 
@@ -49,6 +60,8 @@ class SettingsRepository {
 
   /// Terapkan nilai pengingat & template dari berkas cadangan.
   /// Dipakai oleh pemulihan setelah gabung data berhasil.
+  /// SENGAJA tidak menyentuh key auth/profil lokal (owner_uid, profile_sync_uid,
+  /// pending_profile_*), agar pemulihan tidak menimpa/ menghapus kepemilikan.
   Future<void> applyFromBackup(AppSettingsData values) async {
     final now = _nowIso();
     await _dao.upsert(
@@ -94,18 +107,54 @@ class SettingsRepository {
       _set(AppSettingKeys.waTemplateHutang, value);
 
   Future<void> resetWaTemplatePiutang() => _set(
-        AppSettingKeys.waTemplatePiutang,
-        AppSettingDefaults.waTemplatePiutang,
-      );
+    AppSettingKeys.waTemplatePiutang,
+    AppSettingDefaults.waTemplatePiutang,
+  );
 
   Future<void> resetWaTemplateHutang() => _set(
-        AppSettingKeys.waTemplateHutang,
-        AppSettingDefaults.waTemplateHutang,
-      );
+    AppSettingKeys.waTemplateHutang,
+    AppSettingDefaults.waTemplateHutang,
+  );
+
+  Future<void> setOwnerUid(String uid) => _set(AppSettingKeys.ownerUid, uid);
+  Future<void> setOwnerEmail(String? email) =>
+      _setNullable(AppSettingKeys.ownerEmail, email);
+
+  Future<void> setProfileSyncUid(String uid) =>
+      _set(AppSettingKeys.profileSyncUid, uid);
+  Future<void> clearProfileSyncUid() => _delete(AppSettingKeys.profileSyncUid);
+
+  Future<void> setPendingProfile({
+    required String nama,
+    String? nomorWa,
+  }) async {
+    final now = _nowIso();
+    await _dao.upsert(AppSettingKeys.pendingProfileNama, nama, now);
+    if (nomorWa == null || nomorWa.isEmpty) {
+      await _dao.deleteByKey(AppSettingKeys.pendingProfileNomorWa);
+    } else {
+      await _dao.upsert(AppSettingKeys.pendingProfileNomorWa, nomorWa, now);
+    }
+  }
+
+  Future<void> clearPendingProfile() async {
+    await _dao.deleteByKey(AppSettingKeys.pendingProfileNama);
+    await _dao.deleteByKey(AppSettingKeys.pendingProfileNomorWa);
+  }
 
   Future<void> _set(String key, String value) async {
     await _dao.upsert(key, value, _nowIso());
   }
+
+  Future<void> _setNullable(String key, String? value) async {
+    if (value == null || value.isEmpty) {
+      await _dao.deleteByKey(key);
+    } else {
+      await _dao.upsert(key, value, _nowIso());
+    }
+  }
+
+  Future<void> _delete(String key) => _dao.deleteByKey(key);
 
   String _nowIso() => DateTime.now().toUtc().toIso8601String();
 
@@ -136,6 +185,12 @@ class SettingsRepository {
   ) {
     final value = map[key];
     if (value == null || value.isEmpty) return fallback;
+    return value;
+  }
+
+  static String? _readNullableString(Map<String, String> map, String key) {
+    final value = map[key];
+    if (value == null || value.isEmpty) return null;
     return value;
   }
 }

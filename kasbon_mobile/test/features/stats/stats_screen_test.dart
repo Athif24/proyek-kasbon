@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kasbon_mobile/core/database/app_database.dart';
 import 'package:kasbon_mobile/core/database/database_provider.dart';
+import 'package:kasbon_mobile/core/utils/stats_utils.dart';
 import 'package:kasbon_mobile/features/debts/data/debt_repository.dart';
 import 'package:kasbon_mobile/features/debts/data/payment_repository.dart';
+import 'package:kasbon_mobile/features/stats/providers/stats_provider.dart';
 import 'package:kasbon_mobile/features/stats/screens/stats_screen.dart';
 import 'package:kasbon_mobile/models/debt_input.dart';
 import 'package:kasbon_mobile/models/enums/debt_direction.dart';
@@ -57,7 +59,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          statsPeriodProvider.overrideWith((ref) => StatsPeriod.tahun),
+        ],
         child: const MaterialApp(home: StatsScreen()),
       ),
     );

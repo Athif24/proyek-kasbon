@@ -74,6 +74,15 @@ class _FakeNotification implements NotificationApi {
   final ValueNotifier<String?> tapPayload = ValueNotifier<String?>(null);
   @override
   Future<void> initialize() async {}
+
+  @override
+  Future<bool?> requestPermission() => requestNotificationsPermissionOnce();
+
+  @override
+  Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<void> openExactAlarmSettings() async {}
   @override
   Future<bool?> requestNotificationsPermissionOnce() async => true;
   @override
