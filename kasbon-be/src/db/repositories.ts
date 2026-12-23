@@ -1,10 +1,10 @@
-import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 
 import type {
-  ClaimRepository,
-  ClaimUser,
-} from '../services/claim-service.js'
+  ProfileRepository,
+  ProfileUser,
+} from '../services/profile-service.js'
 import type {
   DebtRecord,
   PaymentRecord,
@@ -15,12 +15,12 @@ import type {
 import { newId } from '../utils/token.js'
 import type { Cursor } from '../utils/time.js'
 import { getDb } from './client.js'
-import { claim_attempts, debts, payments, users } from './schema.js'
+import { debts, payments, users } from './schema.js'
 
 type ReturnedId = { id: string }
 type QueryWithRows<T> = { rows: T[] }
 
-const toClaimUser = (row: typeof users.$inferSelect): ClaimUser => ({
+const toProfileUser = (row: typeof users.$inferSelect): ProfileUser => ({
   id: row.id,
   user_id: row.user_id,
   firebase_uid: row.firebase_uid,
@@ -29,32 +29,32 @@ const toClaimUser = (row: typeof users.$inferSelect): ClaimUser => ({
   nomor_wa: row.nomor_wa,
 })
 
-export class DbClaimRepository implements ClaimRepository {
+export class DbProfileRepository implements ProfileRepository {
   async findUserIdByFirebaseUid(firebaseUid: string): Promise<string | null> {
     const rows = await getDb()
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.firebase_uid, firebaseUid))
+      .where(sql`${users.firebase_uid} = ${firebaseUid}`)
       .limit(1)
     return rows[0]?.id ?? null
   }
 
-  async findUserByFirebaseUid(firebaseUid: string): Promise<ClaimUser | null> {
+  async findUserByFirebaseUid(firebaseUid: string): Promise<ProfileUser | null> {
     const rows = await getDb()
       .select()
       .from(users)
-      .where(eq(users.firebase_uid, firebaseUid))
+      .where(sql`${users.firebase_uid} = ${firebaseUid}`)
       .limit(1)
-    return rows[0] ? toClaimUser(rows[0]) : null
+    return rows[0] ? toProfileUser(rows[0]) : null
   }
 
-  async findUserById(id: string): Promise<ClaimUser | null> {
+  async findUserById(id: string): Promise<ProfileUser | null> {
     const rows = await getDb()
       .select()
       .from(users)
-      .where(eq(users.id, id))
+      .where(sql`${users.id} = ${id}`)
       .limit(1)
-    return rows[0] ? toClaimUser(rows[0]) : null
+    return rows[0] ? toProfileUser(rows[0]) : null
   }
 
   async createUser(data: {
@@ -62,7 +62,7 @@ export class DbClaimRepository implements ClaimRepository {
     nama: string
     email: string
     nomor_wa: string | null
-  }): Promise<ClaimUser> {
+  }): Promise<ProfileUser> {
     const id = newId()
     const rows = await getDb()
       .insert(users)
@@ -75,32 +75,7 @@ export class DbClaimRepository implements ClaimRepository {
         nomor_wa: data.nomor_wa,
       })
       .returning()
-    return toClaimUser(rows[0])
-  }
-
-  async countRecentFailures(filter: {
-    firebase_uid?: string
-    ip?: string
-    since: Date
-  }): Promise<number> {
-    const conditions = [
-      gt(claim_attempts.created_at, filter.since),
-      filter.firebase_uid ? eq(claim_attempts.firebase_uid, filter.firebase_uid) : undefined,
-      filter.ip ? eq(claim_attempts.ip, filter.ip) : undefined,
-    ]
-    const rows = await getDb()
-      .select({ value: count() })
-      .from(claim_attempts)
-      .where(and(...conditions))
-    return Number(rows[0]?.value ?? 0)
-  }
-
-  async recordFailure(data: { firebase_uid: string; ip: string | null }): Promise<void> {
-    await getDb().insert(claim_attempts).values({
-      id: newId(),
-      firebase_uid: data.firebase_uid,
-      ip: data.ip,
-    })
+    return toProfileUser(rows[0])
   }
 }
 
@@ -269,15 +244,5 @@ export class DbSyncRepository implements SyncRepository {
   }
 }
 
-export const claimRepository = new DbClaimRepository()
+export const profileRepository = new DbProfileRepository()
 export const syncRepository = new DbSyncRepository()
-
-/** Retensi oportunistik: dijalankan lewat `npm run db:cleanup`, tanpa cron. */
-export async function cleanupExpiredData(): Promise<{ claimAttempts: number }> {
-  const attempts = await getDb()
-    .delete(claim_attempts)
-    .where(sql`${claim_attempts.created_at} < now() - interval '24 hours'`)
-    .returning({ id: claim_attempts.id })
-
-  return { claimAttempts: attempts.length }
-}

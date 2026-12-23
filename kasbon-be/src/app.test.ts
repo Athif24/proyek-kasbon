@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
 
 import { createApp } from './app.js'
-import type { ClaimService } from './services/claim-service.js'
+import type { ProfileService } from './services/profile-service.js'
 import type { SyncService } from './services/sync-service.js'
 import { serviceUnavailable, unauthorized } from './utils/errors.js'
-import { claimSchema } from './validators/claim-validator.js'
+import { profileSchema } from './validators/profile-validator.js'
 
-const fakeClaim = {
-  claim: async (input: unknown) => {
-    claimSchema.parse(input)
+const fakeProfile = {
+  createProfile: async (input: unknown) => {
+    profileSchema.parse(input)
     return { id: 'id-1', user_id: 'id-1', nama: 'Uji', email: 'a@b.com', nomor_wa: null }
   },
   me: async (userId: string) => ({ id: userId, user_id: userId }),
-} as unknown as ClaimService
+} as unknown as ProfileService
 
 const app = createApp({
-  claimService: fakeClaim,
+  profileService: fakeProfile,
   syncService: {} as SyncService,
   authMiddleware: {
     verifyToken: async (token) => {
@@ -57,10 +57,10 @@ describe('app HTTP', () => {
   })
 
   it('mengembalikan 401 INVALID_TOKEN untuk token tidak valid', async () => {
-    const response = await app.request('/auth/claim', {
+    const response = await app.request('/auth/profile', {
       method: 'POST',
       headers: { authorization: 'Bearer bad-token', 'content-type': 'application/json' },
-      body: JSON.stringify({ invite_code: 'x', nama: 'Uji' }),
+      body: JSON.stringify({ nama: 'Uji' }),
     })
     expect(response.status).toBe(401)
     const body = (await response.json()) as { error: { code: string } }
@@ -76,36 +76,36 @@ describe('app HTTP', () => {
     expect(body.error.code).toBe('KEY_FETCH_FAILED')
   })
 
-  it('mengembalikan 403 BELUM_KLAIM bila uid belum punya baris users', async () => {
+  it('mengembalikan 403 BELUM_ADA_PROFIL bila uid belum punya baris users', async () => {
     const response = await app.request('/me', { headers: auth })
     expect(response.status).toBe(403)
     const body = (await response.json()) as { error: { code: string } }
-    expect(body.error.code).toBe('BELUM_KLAIM')
+    expect(body.error.code).toBe('BELUM_ADA_PROFIL')
   })
 
-  it('mengembalikan VALIDATION_ERROR untuk body tidak lengkap pada /auth/claim', async () => {
-    const response = await app.request('/auth/claim', {
+  it('mengembalikan VALIDATION_ERROR untuk body tidak lengkap pada /auth/profile', async () => {
+    const response = await app.request('/auth/profile', {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ nama: 'Tanpa kode' }),
+      body: JSON.stringify({ nomor_wa: '08123' }),
     })
     expect(response.status).toBe(400)
     const body = (await response.json()) as { error: { code: string } }
     expect(body.error.code).toBe('VALIDATION_ERROR')
   })
 
-  it('mengembalikan 200 untuk /auth/claim dengan token valid', async () => {
-    const response = await app.request('/auth/claim', {
+  it('mengembalikan 200 untuk /auth/profile dengan token valid', async () => {
+    const response = await app.request('/auth/profile', {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ invite_code: 'kode-undangan-panjang-0001', nama: 'Uji' }),
+      body: JSON.stringify({ nama: 'Uji' }),
     })
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ id: 'id-1', user_id: 'id-1' })
   })
 
   it('membatasi body lebih dari 1 MB', async () => {
-    const response = await app.request('/auth/claim', {
+    const response = await app.request('/auth/profile', {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
       body: JSON.stringify({ nama: 'x'.repeat(1024 * 1024) }),

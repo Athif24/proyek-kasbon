@@ -1,17 +1,14 @@
 import 'dotenv/config'
 
 import { randomUUID } from 'node:crypto'
-import { inArray, or } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 
 import { app } from '../src/app.js'
-import { getEnv } from '../src/config/env.js'
 import { getDb } from '../src/db/client.js'
-import { claim_attempts, debts, payments, users } from '../src/db/schema.js'
-import { newId } from '../src/utils/token.js'
+import { debts, payments, users } from '../src/db/schema.js'
 
 type Json = Record<string, any>
 
-const env = getEnv()
 const suffix = `${Date.now().toString(36)}${randomUUID().slice(0, 6)}`
 
 const webApiKey = process.env.FIREBASE_WEB_API_KEY ?? ''
@@ -136,19 +133,11 @@ const paymentPayload = (
 async function cleanupScope(): Promise<void> {
   const db = getDb()
   const ids = [...userIds]
-  const uids = [...firebaseUids]
-  const testIps = [...ips]
-
   if (ids.length > 0) {
     await db.delete(payments).where(inArray(payments.user_id, ids))
     await db.delete(debts).where(inArray(debts.user_id, ids))
+    await db.delete(users).where(inArray(users.id, ids))
   }
-  const attemptFilter = or(
-    uids.length > 0 ? inArray(claim_attempts.firebase_uid, uids) : undefined,
-    testIps.length > 0 ? inArray(claim_attempts.ip, testIps) : undefined,
-  )
-  if (attemptFilter) await db.delete(claim_attempts).where(attemptFilter)
-  if (ids.length > 0) await db.delete(users).where(inArray(users.id, ids))
 }
 
 try {
@@ -172,8 +161,7 @@ try {
 
   const tokenA = a.idToken
   const tokenB = b.idToken
-  const claimBody = (nama: string) => ({
-    invite_code: env.INVITE_CODE,
+  const profileBody = (nama: string) => ({
     nama,
     nomor_wa: '08123456789',
   })
@@ -185,78 +173,41 @@ try {
   res = await request('/me')
   check('/me tanpa token ditolak', res.status === 401 && errorCode(res.body) === 'MISSING_TOKEN')
 
-  res = await request('/auth/claim', { method: 'POST', body: claimBody('Uji') })
-  check('/auth/claim tanpa token ditolak', res.status === 401 && errorCode(res.body) === 'MISSING_TOKEN')
+  res = await request('/auth/profile', { method: 'POST', body: profileBody('Uji') })
+  check('/auth/profile tanpa token ditolak', res.status === 401 && errorCode(res.body) === 'MISSING_TOKEN')
 
   res = await request('/me', { token: tokenA })
-  check('/me sebelum klaim ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_KLAIM')
+  check('/me sebelum profil ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_ADA_PROFIL')
 
   res = await request('/sync/pull', { token: tokenA })
-  check('/sync/pull sebelum klaim ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_KLAIM')
+  check('/sync/pull sebelum profil ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_ADA_PROFIL')
 
   res = await request('/sync/push', {
     method: 'POST',
     token: tokenA,
     body: { debts: [], payments: [] },
   })
-  check('/sync/push sebelum klaim ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_KLAIM')
+  check('/sync/push sebelum profil ditolak', res.status === 403 && errorCode(res.body) === 'BELUM_ADA_PROFIL')
 
-  // 2. Kode undangan salah + batas 5 kegagalan per uid
-  res = await request('/auth/claim', {
-    method: 'POST',
-    token: tokenA,
-    body: { ...claimBody('Uji A'), invite_code: `${env.INVITE_CODE}-salah` },
-  })
-  check(
-    'claim kode salah ditolak',
-    res.status === 403 && errorCode(res.body) === 'KODE_UNDANGAN_SALAH',
-  )
-
-  const rateIp = newIp()
-  for (let i = 0; i < 4; i += 1) {
-    await getDb().insert(claim_attempts).values({
-      id: newId(),
-      firebase_uid: a.localId,
-      ip: rateIp,
-    })
-  }
-  res = await request('/auth/claim', {
-    method: 'POST',
-    token: tokenA,
-    ip: rateIp,
-    body: claimBody('Uji A'),
-  })
-  check(
-    'claim ke-6 per uid kena RATE_LIMITED',
-    res.status === 429 && errorCode(res.body) === 'RATE_LIMITED',
-  )
-  await getDb()
-    .delete(claim_attempts)
-    .where(inArray(claim_attempts.firebase_uid, [a.localId]))
-
-  // 3. Klaim berhasil & idempoten
-  res = await request('/auth/claim', { method: 'POST', token: tokenA, body: claimBody('Uji A') })
+  // 2. Buat profil & idempoten
+  res = await request('/auth/profile', { method: 'POST', token: tokenA, body: profileBody('Uji A') })
   const userIdA = String(res.body.user_id ?? '')
   userIds.add(userIdA)
   check(
-    'claim A berhasil',
+    'profile A berhasil',
     res.status === 200 && userIdA.length > 0 && res.body.id === userIdA && res.body.email === a.email.toLowerCase(),
   )
 
-  res = await request('/auth/claim', {
-    method: 'POST',
-    token: tokenA,
-    body: { ...claimBody('Uji A'), invite_code: 'salah' },
-  })
+  res = await request('/auth/profile', { method: 'POST', token: tokenA, body: profileBody('Uji A Lagi') })
   check(
-    'claim ulang A idempoten',
-    res.status === 200 && res.body.user_id === userIdA,
+    'profile ulang A idempoten',
+    res.status === 200 && res.body.user_id === userIdA && res.body.nama === 'Uji A',
   )
 
-  res = await request('/auth/claim', { method: 'POST', token: tokenB, body: claimBody('Uji B') })
+  res = await request('/auth/profile', { method: 'POST', token: tokenB, body: profileBody('Uji B') })
   const userIdB = String(res.body.user_id ?? '')
   userIds.add(userIdB)
-  check('claim B berhasil', res.status === 200 && userIdB.length > 0)
+  check('profile B berhasil', res.status === 200 && userIdB.length > 0)
 
   res = await request('/me', { token: tokenA })
   check(
@@ -266,7 +217,7 @@ try {
       !JSON.stringify(res.body).includes('password_hash'),
   )
 
-  // 4. Pull dengan enam baris bersynced_at sama (sebelum B push lain)
+  // 3. Pull dengan enam baris bersynced_at sama (sebelum B push lain)
   const pullTime = new Date(Math.floor(Date.now() / 1000) * 1000)
   const pullDebtIds = Array.from({ length: 3 }, () => randomUUID())
   const pullPaymentIds = Array.from({ length: 3 }, () => randomUUID())
@@ -332,7 +283,7 @@ try {
   )
   check('setiap halaman pull berisi 2 baris', pageSizes.every((size) => size === 2))
 
-  // 5. Push
+  // 4. Push
   const debtId1 = randomUUID()
   const paymentId1 = randomUUID()
   const initialDebt = debtPayload(debtId1)
@@ -492,7 +443,7 @@ try {
     reasons(res.body, 'rejected').includes('timestamp_in_future'),
   )
 
-  // 6. Isolasi antar pengguna
+  // 5. Isolasi antar pengguna
   res = await request('/sync/pull?limit=500', { token: tokenB })
   const debtsB = (res.body.debts as Json[] | undefined) ?? []
   check(

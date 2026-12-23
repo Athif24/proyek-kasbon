@@ -34,20 +34,6 @@ export const users = pgTable(
   ],
 )
 
-export const claim_attempts = pgTable(
-  'claim_attempts',
-  {
-    id: text('id').primaryKey(),
-    firebase_uid: text('firebase_uid').notNull(),
-    ip: text('ip'),
-    created_at: timestamptz('created_at').notNull().defaultNow(),
-  },
-  (table) => [
-    index('claim_attempts_uid_created_idx').on(table.firebase_uid, table.created_at),
-    index('claim_attempts_ip_created_idx').on(table.ip, table.created_at),
-  ],
-)
-
 export const debts = pgTable(
   'debts',
   {
@@ -98,6 +84,5 @@ export const payments = pgTable(
 )
 
 export type UserRow = typeof users.$inferSelect
-export type ClaimAttemptRow = typeof claim_attempts.$inferSelect
 export type DebtRow = typeof debts.$inferSelect
 export type PaymentRow = typeof payments.$inferSelect

@@ -1,7 +1,7 @@
 ﻿import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
-import { claimRepository, syncRepository } from './db/repositories.js'
+import { profileRepository, syncRepository } from './db/repositories.js'
 import {
   createAuthMiddleware,
   type AuthMiddlewareOptions,
@@ -11,17 +11,17 @@ import { notFound, onError } from './middleware/error-middleware.js'
 import { createAuthRoutes } from './routes/auth.js'
 import { createMeRoutes } from './routes/me.js'
 import { createSyncRoutes } from './routes/sync.js'
-import { ClaimService } from './services/claim-service.js'
+import { ProfileService } from './services/profile-service.js'
 import { SyncService } from './services/sync-service.js'
 
 export interface AppDependencies {
-  claimService?: ClaimService
+  profileService?: ProfileService
   syncService?: SyncService
   authMiddleware?: AuthMiddlewareOptions
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
-  const claimService = dependencies.claimService ?? new ClaimService(claimRepository)
+  const profileService = dependencies.profileService ?? new ProfileService(profileRepository)
   const syncService = dependencies.syncService ?? new SyncService(syncRepository)
   const { requireFirebaseAuth, requireClaimedUser } = createAuthMiddleware(
     dependencies.authMiddleware,
@@ -43,8 +43,8 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.notFound(notFound)
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
-  app.route('/auth', createAuthRoutes(claimService, requireFirebaseAuth))
-  app.route('/me', createMeRoutes(claimService, requireClaimedUser))
+  app.route('/auth', createAuthRoutes(profileService, requireFirebaseAuth))
+  app.route('/me', createMeRoutes(profileService, requireClaimedUser))
   app.route('/sync', createSyncRoutes(syncService, requireClaimedUser))
 
   return app

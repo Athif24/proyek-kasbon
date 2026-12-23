@@ -1,6 +1,6 @@
 import type { Context, Next } from 'hono'
 
-import { claimRepository } from '../db/repositories.js'
+import { profileRepository } from '../db/repositories.js'
 import { forbidden, unauthorized } from '../utils/errors.js'
 import {
   verifyFirebaseIdToken,
@@ -28,7 +28,7 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions = {}): {
   const verifyToken = options.verifyToken ?? verifyFirebaseIdToken
   const findUserId =
     options.findUserIdByFirebaseUid ??
-    ((firebaseUid: string) => claimRepository.findUserIdByFirebaseUid(firebaseUid))
+    ((firebaseUid: string) => profileRepository.findUserIdByFirebaseUid(firebaseUid))
 
   const requireFirebaseAuth: Handler = async (c, next) => {
     const header = c.req.header('authorization')
@@ -46,7 +46,7 @@ export function createAuthMiddleware(options: AuthMiddlewareOptions = {}): {
   const requireClaimedUser: Handler = async (c, next) => {
     await requireFirebaseAuth(c, async () => {
       const userId = await findUserId(c.get('firebaseUid'))
-      if (!userId) throw forbidden('Akun belum melakukan klaim', 'BELUM_KLAIM')
+      if (!userId) throw forbidden('Akun belum memiliki profil', 'BELUM_ADA_PROFIL')
       c.set('userId', userId)
       await next()
     })

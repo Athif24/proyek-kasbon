@@ -5,7 +5,6 @@ import { AppError } from '../utils/errors.js'
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL wajib diisi'),
   FIREBASE_PROJECT_ID: z.string().min(1, 'FIREBASE_PROJECT_ID wajib diisi'),
-  INVITE_CODE: z.string().min(16, 'INVITE_CODE minimal 16 karakter'),
 })
 
 export type Env = z.infer<typeof EnvSchema>

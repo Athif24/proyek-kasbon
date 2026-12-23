@@ -12,7 +12,6 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "migrate": "tsx src/db/migrate.ts",
-    "db:cleanup": "tsx src/db/cleanup.ts",
     "test:integration": "tsx scripts/smoke-test.ts"
   },
   "dependencies": {

@@ -8,13 +8,12 @@ Dibangun dengan [Hono](https://hono.dev/) + TypeScript, disiapkan untuk deploy d
 - `src/app.ts` — Instance Hono utama; mendaftarkan route `/health`, `/auth`, `/me`, `/sync`.
 - `src/index.ts` — Entry point yang mengekspor `app` (kompatibel dengan setup Vercel/Hono).
 - `src/routes/` — Definisi route per domain (`auth.ts`, `me.ts`, `sync.ts`).
-- `src/services/` — Logika bisnis/service layer (`claim-service.ts`, `sync-service.ts`).
-- `src/middleware/` — Middleware (verifikasi & klaim auth, error handler).
+- `src/services/` — Logika bisnis/service layer (`profile-service.ts`, `sync-service.ts`).
+- `src/middleware/` — Middleware (verifikasi auth & profil, error handler).
 - `src/db/` — Database layer.
   - `schema.ts` — Definisi skema; identitas akun = `users.firebase_uid`, `synced_at` pada `debts`/`payments` presisi milidetik.
   - `client.ts` — Inisialisasi client DB (neon-http).
   - `migrations/` — File migrasi database; dijalankan oleh `npm run migrate`.
-  - `cleanup.ts` — Retensi data lewat `npm run db:cleanup`.
 - `src/validators/` — Validasi input/request.
 - `src/utils/` — Helper/utilitas umum (termasuk `firebase-token.ts`).
 - `src/config/` — Konfigurasi aplikasi (env).
@@ -27,7 +26,6 @@ Salin `.env.example` menjadi `.env` lalu isi nilainya:
 
 - `DATABASE_URL` — Connection string database.
 - `FIREBASE_PROJECT_ID` — Project ID Firebase; dipakai untuk `iss` dan `aud` verifikasi ID token.
-- `INVITE_CODE` — Kode undangan klaim akun (minimal 16 karakter).
 
 Untuk `npm run test:integration`, sesi terminal juga perlu `FIREBASE_WEB_API_KEY`, `TEST_A_EMAIL`, `TEST_A_PASSWORD`, `TEST_B_EMAIL`, `TEST_B_PASSWORD` (khusus skrip uji, tidak wajib di `validateEnv`).
 
@@ -61,7 +59,6 @@ Variabel lingkungan wajib (di Vercel: _Project → Settings → Environment Vari
 | --- | --- | --- |
 | `DATABASE_URL` | wajib, tidak kosong | Connection string database produksi |
 | `FIREBASE_PROJECT_ID` | wajib, tidak kosong | Project ID Firebase untuk verifikasi ID token |
-| `INVITE_CODE` | minimal 16 karakter | Kode undangan klaim akun |
 
 Semua batas tersebut diverifikasi oleh `validateEnv()` saat modul dimuat. Nilai rahasia tidak disimpan di repo; `.env.example` hanya berisi nama variabel.
 
@@ -72,11 +69,10 @@ Migrasi dijalankan manual, bukan otomatis saat deploy. Setel variabel **di sesi 
 ```powershell
 $env:DATABASE_URL = '<connection-string-produksi>'
 $env:FIREBASE_PROJECT_ID = '<project-id-firebase>'
-$env:INVITE_CODE = '<kode produksi, minimal 16 karakter>'
 npm run migrate
 ```
 
-`DATABASE_URL` menentukan database target. Ketiga variabel perlu diset di sesi yang sama karena `validateEnv()` memeriksa semuanya; hal ini juga berlaku bila sesi tersebut tidak memuat `.env`. Migrasi idempoten per statement dan tercatat di `schema_migrations` setelah seluruh statement selesai. **Catatan:** `users` harus kosong sebelum `0002_firebase_auth.sql` dijalankan karena `firebase_uid` ditambahkan sebagai `NOT NULL` tanpa default.
+`DATABASE_URL` menentukan database target. Kedua variabel perlu diset di sesi yang sama karena `validateEnv()` memeriksa semuanya; hal ini juga berlaku bila sesi tersebut tidak memuat `.env`. Migrasi idempoten per statement dan tercatat di `schema_migrations` setelah seluruh statement selesai. **Catatan:** `users` harus kosong sebelum `0002_firebase_auth.sql` dijalankan karena `firebase_uid` ditambahkan sebagai `NOT NULL` tanpa default.
 
 ### Memeriksa hasil deploy
 
@@ -85,18 +81,17 @@ curl https://<domain-vercel>/health
 curl -i https://<domain-vercel>/me
 ```
 
-- `GET /health` harus mengembalikan HTTP **200** dengan `{"status":"ok"}`. Karena `src/index.ts` memvalidasi env saat modul dimuat, status 200 juga menandakan ketiga variabel terbaca.
+- `GET /health` harus mengembalikan HTTP **200** dengan `{"status":"ok"}`. Karena `src/index.ts` memvalidasi env saat modul dimuat, status 200 juga menandakan kedua variabel terbaca.
 - `GET /me` tanpa token harus mengembalikan HTTP **401** dengan `error.code = MISSING_TOKEN`.
 
 ## Batas, toleransi, dan retensi
 
 - Identitas akun adalah `firebase_uid` dari ID token Firebase (RS256, `iss=https://securetoken.google.com/<FIREBASE_PROJECT_ID>`, `aud=<FIREBASE_PROJECT_ID>`, `auth_time` tidak di masa depan, toleransi jam 60 detik untuk `iat`/`auth_time`). Token tidak ada/tidak valid → `401`; gagal mengambil kunci Google → `503 KEY_FETCH_FAILED`.
-- `POST /auth/claim` membutuhkan ID token dan email dari token; tanpa email → `400 EMAIL_TIDAK_ADA`. Kode undangan benar → `200` (idempoten bila uid sudah klaim); salah → `403 KODE_UNDANGAN_SALAH`. Hanya kegagalan kode yang dihitung: **5 per `firebase_uid`** dan **10 per IP** per 15 menit → `429 RATE_LIMITED`. IP dibaca dari `x-real-ip` (atau elemen terakhir `x-forwarded-for`).
-- `/me`, `/sync/push`, `/sync/pull` membutuhkan ID token dan akun yang sudah klaim; belum klaim → `403 BELUM_KLAIM`. Semua query memakai `users.id` hasil pemetaan `firebase_uid`, bukan input klien.
+- `POST /auth/profile` membutuhkan ID token dan email dari token; tanpa email → `400 EMAIL_TIDAK_ADA`. Profil dibuat sekali per `firebase_uid` → `200` (idempoten bila uid sudah punya profil). Body: `{ nama, nomor_wa? }`.
+- `/me`, `/sync/push`, `/sync/pull` membutuhkan ID token dan profil yang sudah ada; belum ada profil → `403 BELUM_ADA_PROFIL`. Semua query memakai `users.id` hasil pemetaan `firebase_uid`, bukan input klien.
 - `/sync/push` menolak per baris bila `created_at` atau `updated_at` lebih dari **10 menit** di depan jam server, dengan alasan `timestamp_in_future`. Toleransi ini konstanta di `src/services/sync-service.ts` (`FUTURE_TOLERANCE_MS`).
 - Alasan skip `/sync/push`: `not_newer` (`updated_at` lebih lama atau sama) dan `not_allowed` (pemilik tidak sesuai atau `debt_id` tidak ditemukan/milik user lain). Keduanya tidak membocorkan keberadaan catatan user lain.
 - Kursor `/sync/pull` adalah base64 dari `{ synced_at, id, entity }`. `synced_at` di `debts`/`payments` disimpan presisi milidetik agar tidak ada baris terlewat/duplikat saat dibulatkan ke `Date` JavaScript. `entity` dipakai sebagai tie-breaker ketika dua baris memiliki `synced_at` dan `id` sama.
-- Retensi dijalankan manual tanpa cron: `npm run db:cleanup` menghapus `claim_attempts` lebih tua dari 24 jam. Keluarannya hanya jumlah baris yang dihapus.
 
 ## Cek tipe dan unit test
 
@@ -124,6 +119,6 @@ Keluaran skrip hanya `PASS`/`FAIL` per pemeriksaan. Token, password, dan isi env
 ## Endpoint utama
 
 - `GET /health` → `{ "status": "ok" }`
-- `POST /auth/claim` — butuh `Authorization: Bearer <firebase_id_token>`; body `{ invite_code, nama, nomor_wa? }`
-- `GET /me` — butuh ID token + sudah klaim
-- `POST /sync/push`, `GET /sync/pull` — butuh ID token + sudah klaim; `pull` menerima `cursor` dan `limit` (1–500, default 200)
+- `POST /auth/profile` — butuh `Authorization: Bearer <firebase_id_token>`; body `{ nama, nomor_wa? }`; 200 dengan profil (idempoten)
+- `GET /me` — butuh ID token + sudah punya profil
+- `POST /sync/push`, `GET /sync/pull` — butuh ID token + sudah punya profil; `pull` menerima `cursor` dan `limit` (1–500, default 200)
