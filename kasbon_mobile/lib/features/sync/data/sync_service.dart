@@ -212,6 +212,38 @@ class SyncEngine {
           cursor: cursor,
           limit: pullPageLimit,
         );
+      } on SyncProfileMissingException {
+        final created = await ensureProfile();
+        if (!created) {
+          return await _fail(
+            code: 'BELUM_ADA_PROFIL',
+            message: 'Profil belum ada di server.',
+            blocked: blocked,
+            errorCode: errorCode,
+            errorMessage: errorMessage,
+            pushedDebts: pushedDebts,
+            pushedPayments: pushedPayments,
+          );
+        }
+        // Ulangi sekali setelah profil dibuat; kegagalan kedua tidak diulang.
+        try {
+          final retryToken = await getIdToken();
+          page = await api.pull(
+            idToken: retryToken ?? token ?? initialToken,
+            cursor: cursor,
+            limit: pullPageLimit,
+          );
+        } catch (e) {
+          return await _fail(
+            code: _errorCode(e),
+            message: _errorMessage(e),
+            blocked: blocked,
+            errorCode: errorCode,
+            errorMessage: errorMessage,
+            pushedDebts: pushedDebts,
+            pushedPayments: pushedPayments,
+          );
+        }
       } catch (e) {
         return await _fail(
           code: _errorCode(e),
@@ -359,5 +391,7 @@ class SyncEngine {
       ? error.message
       : error is SyncHttpException
           ? error.message
-          : 'Tidak bisa terhubung ke server.';
+          : error is SyncProfileMissingException
+              ? 'Profil belum ada di server.'
+              : 'Tidak bisa terhubung ke server.';
 }

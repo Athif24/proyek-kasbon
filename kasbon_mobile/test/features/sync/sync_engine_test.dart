@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
+import 'package:kasbon_mobile/features/sync/data/sync_api.dart';
 import 'package:kasbon_mobile/features/sync/data/sync_models.dart';
 import 'package:kasbon_mobile/features/sync/data/sync_service.dart';
 import 'package:kasbon_mobile/features/sync/providers/sync_provider.dart';
@@ -395,6 +398,106 @@ void main() {
     expect(result.ok, isTrue);
     expect(result.hasUnsent, isFalse);
     expect(store.debts, isEmpty);
+  });
+
+  test('403 BELUM_ADA_PROFIL saat pull (akun baru tanpa baris kotor): buat profil lalu ulangi pull sekali',
+      () async {
+    final store = FakeSyncStore();
+    var ensureCalls = 0;
+    var pullCalls = 0;
+    final api = FakeSyncApi(
+      onPull: (call) async {
+        pullCalls++;
+        if (pullCalls == 1) throw SyncProfileMissingException();
+        return PullResponse(
+          debts: [debtJson(id: 'server-1')],
+          payments: const [],
+          nextCursor: 'c1',
+          hasMore: false,
+        );
+      },
+    );
+    final e = SyncEngine(
+      store: store,
+      api: api,
+      getIdToken: () async => 'token',
+      ensureProfile: () async {
+        ensureCalls++;
+        return true;
+      },
+    );
+
+    final result = await e.run();
+
+    expect(ensureCalls, 1);
+    expect(pullCalls, 2);
+    expect(api.pushCalls, isEmpty);
+    expect(result.ok, isTrue);
+    expect(result.errorCode, isNull);
+    expect(result.pulledDebts, 1);
+    expect(store.applyCount, 1);
+    expect(store.cursor, 'c1');
+  });
+
+  test('profil gagal dibuat saat pull: gagal tanpa mengulang tanpa henti',
+      () async {
+    final api = FakeSyncApi(
+      onPull: (call) async => throw SyncProfileMissingException(),
+    );
+    var ensureCalls = 0;
+    final e = SyncEngine(
+      store: FakeSyncStore(),
+      api: api,
+      getIdToken: () async => 'token',
+      ensureProfile: () async {
+        ensureCalls++;
+        return false;
+      },
+    );
+    final failed = await e.run();
+
+    expect(failed.ok, isFalse);
+    expect(failed.errorCode, 'BELUM_ADA_PROFIL');
+    expect(ensureCalls, 1);
+    expect(api.pullCalls, hasLength(1));
+
+    // Retry pull sekali tetap 403: tidak diulang lagi.
+    var retryEnsureCalls = 0;
+    final retryApi = FakeSyncApi(
+      onPull: (call) async => throw SyncProfileMissingException(),
+    );
+    final retry = SyncEngine(
+      store: FakeSyncStore(),
+      api: retryApi,
+      getIdToken: () async => 'token',
+      ensureProfile: () async {
+        retryEnsureCalls++;
+        return true;
+      },
+    );
+    final retryResult = await retry.run();
+
+    expect(retryResult.ok, isFalse);
+    expect(retryResult.errorCode, 'BELUM_ADA_PROFIL');
+    expect(retryResult.errorMessage, 'Profil belum ada di server.');
+    expect(retryEnsureCalls, 1);
+    expect(retryApi.pullCalls, hasLength(2));
+  });
+
+  test('HttpSyncApi.pull memetakan 403 BELUM_ADA_PROFIL ke SyncProfileMissingException',
+      () async {
+    String? path;
+    final client = MockClient((req) async {
+      path = req.url.path;
+      return http.Response('{"code":"BELUM_ADA_PROFIL"}', 403);
+    });
+    final api = HttpSyncApi(client: client, baseUrl: 'https://example.test');
+
+    await expectLater(
+      api.pull(idToken: 'token'),
+      throwsA(isA<SyncProfileMissingException>()),
+    );
+    expect(path, '/sync/pull');
   });
 
   test('tombstone soft delete ikut diunggah', () async {

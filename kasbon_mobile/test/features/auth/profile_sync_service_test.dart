@@ -298,6 +298,182 @@ void main() {
       expect(s2.pendingProfileNomorWa, '6281');
       expect(s2.profileSyncUid, isNull);
     });
+
+    test('register: nama yang terkirim adalah nama dari form setelah displayName tersimpan',
+        () async {
+      final events = <String>[];
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-new', email: 'baru@x.com', displayName: null),
+      );
+      Map<String, dynamic>? captured;
+      final client = MockClient((req) async {
+        events.add('post');
+        captured = jsonDecode(req.body) as Map<String, dynamic>;
+        expect(auth.currentUser?.displayName, 'Nama Dari Form');
+        return http.Response('{}', 200);
+      });
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      await service.savePendingProfile(
+        nama: 'Nama Dari Form',
+        nomorWa: '0812',
+      );
+      events.add('pendingSaved');
+      await auth.updateDisplayName('Nama Dari Form');
+      events.add('updateDisplayName');
+      await service.syncCurrentUserProfile(
+        namaOverride: 'Nama Dari Form',
+        nomorWa: '0812',
+      );
+
+      expect(events, ['pendingSaved', 'updateDisplayName', 'post']);
+      expect(captured!['nama'], 'Nama Dari Form');
+      expect(captured!['nomor_wa'], '0812');
+      final s = await settings.get();
+      expect(s.profileSyncUid, 'uid-new');
+      expect(s.pendingProfileNama, isNull);
+    });
+
+    test('pengiriman profil tidak berjalan ganda saat dipicu bersamaan', () async {
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-a', email: 'a@x.com', displayName: 'Budi'),
+      );
+      await settings.setPendingProfile(nama: 'Budi');
+      var postCount = 0;
+      final client = MockClient((req) async {
+        postCount++;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return http.Response('{}', 200);
+      });
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      await Future.wait([
+        service.syncCurrentUserProfile(namaOverride: 'Budi'),
+        service.syncIfNeeded(),
+      ]);
+
+      expect(postCount, 1);
+      final s = await settings.get();
+      expect(s.profileSyncUid, 'uid-a');
+    });
+
+    test('profil gagal dibuat: pending tetap ada, POST tidak diulang otomatis',
+        () async {
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-a', email: 'a@x.com', displayName: 'Budi'),
+      );
+      await settings.setPendingProfile(nama: 'Budi');
+      var postCount = 0;
+      final client = MockClient((req) async {
+        postCount++;
+        return http.Response('{"code":"SERVER_ERROR"}', 500);
+      });
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      await service.syncIfNeeded();
+
+      expect(postCount, 1);
+      final s = await settings.get();
+      expect(s.pendingProfileNama, 'Budi');
+      expect(s.profileSyncUid, isNull);
+    });
+
+    test('isSendingProfile aktif saat POST, lalu error BELUM_ADA_PROFIL dibersihkan saat sukses',
+        () async {
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-a', email: 'a@x.com', displayName: 'Budi'),
+      );
+      await settings.setSyncError(
+        code: 'BELUM_ADA_PROFIL',
+        message: 'Profil belum ada di server.',
+      );
+      final gate = Completer<void>();
+      final client = MockClient((req) async {
+        await gate.future;
+        return http.Response('{}', 200);
+      });
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      expect(service.isSendingProfile.value, isFalse);
+      final future = service.syncCurrentUserProfile(namaOverride: 'Budi');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(service.isSendingProfile.value, isTrue);
+      final during = await settings.get();
+      expect(during.syncLastErrorCode, 'BELUM_ADA_PROFIL');
+
+      gate.complete();
+      await future;
+
+      expect(service.isSendingProfile.value, isFalse);
+      final after = await settings.get();
+      expect(after.profileSyncUid, 'uid-a');
+      expect(after.syncLastErrorCode, isNull);
+      expect(after.syncLastErrorMessage, isNull);
+    });
+
+    test('POST gagal: isSendingProfile kembali false dan error lama tetap ada',
+        () async {
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-a', email: 'a@x.com', displayName: 'Budi'),
+      );
+      await settings.setSyncError(
+        code: 'BELUM_ADA_PROFIL',
+        message: 'Profil belum ada di server.',
+      );
+      final client = MockClient(
+        (req) async => http.Response('{"code":"ERR"}', 500),
+      );
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      await service.syncCurrentUserProfile(namaOverride: 'Budi');
+
+      expect(service.isSendingProfile.value, isFalse);
+      final after = await settings.get();
+      expect(after.syncLastErrorCode, 'BELUM_ADA_PROFIL');
+      expect(after.pendingProfileNama, 'Budi');
+      expect(after.profileSyncUid, isNull);
+    });
+
+    test('profil sukses tidak menghapus error sinkron selain BELUM_ADA_PROFIL',
+        () async {
+      final auth = _FakeAuthApi(
+        _FakeUser(uid: 'uid-a', email: 'a@x.com', displayName: 'Budi'),
+      );
+      await settings.setSyncError(code: 'network', message: 'Gangguan jaringan.');
+      final client = MockClient((req) async => http.Response('{}', 200));
+      final service = ProfileSyncService(
+        auth: auth,
+        settings: settings,
+        api: ProfileSyncApi(client: client, baseUrl: 'https://example.test'),
+      );
+
+      await service.syncCurrentUserProfile(namaOverride: 'Budi');
+
+      expect(service.isSendingProfile.value, isFalse);
+      final after = await settings.get();
+      expect(after.profileSyncUid, 'uid-a');
+      expect(after.syncLastErrorCode, 'network');
+    });
   });
 }
 

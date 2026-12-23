@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/settings/data/settings_repository.dart';
 import '../validators/auth_validators.dart';
 import 'auth_api.dart';
@@ -20,6 +22,14 @@ class ProfileSyncService {
   final SettingsRepository _settings;
   final ProfileSyncApi _api;
 
+  /// Single-flight: panggilan bersamaan menunggu satu pengiriman yang sedang
+  /// berjalan, sehingga tidak ada POST profil ganda (mis. register + sinkron).
+  Future<void>? _activeProfileSync;
+
+  /// True saat POST /auth/profile sedang berjalan, agar UI sinkronisasi
+  /// menampilkan "Menyinkronkan..." alih-alih error lama "Gagal".
+  final ValueNotifier<bool> isSendingProfile = ValueNotifier<bool>(false);
+
   /// Simpan pending profil saja (tanpa mengirim). Dipakai agar data aman
   /// tersimpan sebelum langkah yang bisa gagal (mis. updateDisplayName).
   Future<void> savePendingProfile({required String nama, String? nomorWa}) async {
@@ -29,6 +39,22 @@ class ProfileSyncService {
   }
 
   Future<void> syncCurrentUserProfile({
+    String? namaOverride,
+    String? nomorWa,
+  }) {
+    final active = _activeProfileSync;
+    if (active != null) return active;
+    final run = _sendCurrentUserProfile(
+      namaOverride: namaOverride,
+      nomorWa: nomorWa,
+    );
+    _activeProfileSync = run;
+    return run.whenComplete(() {
+      if (identical(_activeProfileSync, run)) _activeProfileSync = null;
+    });
+  }
+
+  Future<void> _sendCurrentUserProfile({
     String? namaOverride,
     String? nomorWa,
   }) async {
@@ -47,16 +73,28 @@ class ProfileSyncService {
     final token = await _auth.getIdToken();
     if (token == null || token.isEmpty) return;
 
-    final result = await _api.syncProfile(
-      idToken: token,
-      nama: nama,
-      nomorWa: normalizedWa,
-    );
-    if (result.ok) {
-      await _settings.setProfileSyncUid(user.uid);
-      await _settings.clearPendingProfile();
+    isSendingProfile.value = true;
+    try {
+      final result = await _api.syncProfile(
+        idToken: token,
+        nama: nama,
+        nomorWa: normalizedWa,
+      );
+      if (result.ok) {
+        await _settings.setProfileSyncUid(user.uid);
+        await _settings.clearPendingProfile();
+        // Profil sudah ada di server: hapus error lama yang disebabkan oleh
+        // BELUM_ADA_PROFIL agar status tidak lagi tertinggal di "Gagal".
+        // Error lain tidak dihapus; status final ditentukan siklus sinkron.
+        final current = await _settings.get();
+        if (current.syncLastErrorCode == 'BELUM_ADA_PROFIL') {
+          await _settings.setSyncError();
+        }
+      }
+      // gagal/offline: pending tetap tersimpan, coba lagi nanti.
+    } finally {
+      isSendingProfile.value = false;
     }
-    // gagal/offline: pending tetap tersimpan, coba lagi nanti.
   }
 
   /// Dipakai saat app dibuka / setelah login: kirim kalau belum tercatat sukses

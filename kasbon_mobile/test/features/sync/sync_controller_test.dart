@@ -1,10 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:kasbon_mobile/core/database/app_database.dart';
 import 'package:kasbon_mobile/core/settings/data/settings_repository.dart';
+import 'package:kasbon_mobile/features/auth/data/auth_api.dart';
+import 'package:kasbon_mobile/features/auth/data/profile_sync_api.dart';
+import 'package:kasbon_mobile/features/auth/data/profile_sync_service.dart';
 import 'package:kasbon_mobile/features/sync/data/sync_models.dart';
 import 'package:kasbon_mobile/features/sync/data/sync_repository.dart';
 import 'package:kasbon_mobile/features/sync/data/sync_service.dart';
@@ -351,6 +358,198 @@ void main() {
       expect(c.state.statusLabel, 'Gagal');
     });
   });
+
+  group('status saat pengiriman profil', () {
+    test('Menyinkronkan... selama profil dikirim, lalu status benar setelah profil sukses',
+        () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final settings = SettingsRepository(db);
+      await settings.setSyncError(
+        code: 'BELUM_ADA_PROFIL',
+        message: 'Profil belum ada di server.',
+      );
+      final store = DriftSyncStore(db, settings);
+      final api = FakeSyncApi();
+      final c = controller(
+        engine: engineFor(store, api),
+        store: store,
+        settings: settings,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.statusLabel, 'Gagal');
+
+      c.setProfileSyncing(true);
+      expect(c.state.statusLabel, 'Menyinkronkan...');
+
+      // Profil sukses di server: error lama dibersihkan ProfileSyncService.
+      await settings.setSyncError();
+      c.setProfileSyncing(false);
+      await c.onProfileSyncFinished();
+
+      final current = await settings.get();
+      expect(current.syncLastErrorCode, isNull);
+      expect(current.syncLastSuccessAt, isNotNull);
+      expect(c.state.isSyncing, isFalse);
+      expect(c.state.statusLabel, startsWith('Tersinkron'));
+    });
+
+    test('setProfileSyncing(false) saat engine masih berjalan tidak mematikan Menyinkronkan...',
+        () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final settings = SettingsRepository(db);
+      final gate = Completer<PullResponse>();
+      final api = FakeSyncApi(onPull: (call) => gate.future);
+      final store = DriftSyncStore(db, settings);
+      final c = controller(
+        engine: engineFor(store, api),
+        store: store,
+        settings: settings,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final run = c.triggerNow();
+      expect(c.state.statusLabel, 'Menyinkronkan...');
+      c.setProfileSyncing(false);
+      expect(c.state.statusLabel, 'Menyinkronkan...');
+
+      gate.complete(
+        const PullResponse(
+          debts: [],
+          payments: [],
+          nextCursor: null,
+          hasMore: false,
+        ),
+      );
+      await run;
+
+      expect(c.state.isSyncing, isFalse);
+      expect(c.state.statusLabel, startsWith('Tersinkron'));
+    });
+  });
+
+  group('ensureCurrentUserProfile', () {
+    late AppDatabase db;
+    late SettingsRepository settings;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      settings = SettingsRepository(db);
+    });
+
+    tearDown(() async => db.close());
+
+    ProfileSyncService serviceFor(AuthApi auth, ProfileSyncApi api) =>
+        ProfileSyncService(auth: auth, settings: settings, api: api);
+
+    test('menunggu register selesai lalu mengirim nama dari form; sukses bila uid cocok',
+        () async {
+      final auth = _EnsureAuthApi('uid-new');
+      final register = Completer<bool>();
+      await settings.setPendingProfile(nama: 'Nama Dari Form');
+      Map<String, dynamic>? captured;
+      var postCount = 0;
+      final api = ProfileSyncApi(
+        client: MockClient((req) async {
+          postCount++;
+          captured = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response('{}', 200);
+        }),
+        baseUrl: 'https://example.test',
+      );
+
+      final future = ensureCurrentUserProfile(
+        auth: auth,
+        profileSync: serviceFor(auth, api),
+        settings: settings,
+        registrationInFlight: register.future,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(postCount, 0);
+
+      auth.displayName = 'Nama Dari Form';
+      register.complete(true);
+
+      expect(await future, isTrue);
+      expect(postCount, 1);
+      expect(captured!['nama'], 'Nama Dari Form');
+      final s = await settings.get();
+      expect(s.profileSyncUid, 'uid-new');
+    });
+
+    test('register gagal: tidak mengirim profil sebelum nama tersimpan', () async {
+      final auth = _EnsureAuthApi('uid-new');
+      await settings.setPendingProfile(nama: 'Nama Dari Form');
+      var postCount = 0;
+      final api = ProfileSyncApi(
+        client: MockClient((req) async {
+          postCount++;
+          return http.Response('{}', 200);
+        }),
+        baseUrl: 'https://example.test',
+      );
+
+      final ok = await ensureCurrentUserProfile(
+        auth: auth,
+        profileSync: serviceFor(auth, api),
+        settings: settings,
+        registrationInFlight: Future.value(false),
+      );
+
+      expect(ok, isFalse);
+      expect(postCount, 0);
+    });
+
+    test('sukses hanya bila profileSyncUid sama dengan uid yang sedang login',
+        () async {
+      final auth = _EnsureAuthApi('uid-baru');
+      await settings.setProfileSyncUid('uid-lama');
+      await settings.setPendingProfile(nama: 'Budi');
+      final api = ProfileSyncApi(
+        client: MockClient((req) async => http.Response('{"code":"ERR"}', 500)),
+        baseUrl: 'https://example.test',
+      );
+
+      final ok = await ensureCurrentUserProfile(
+        auth: auth,
+        profileSync: serviceFor(auth, api),
+        settings: settings,
+      );
+
+      expect(ok, isFalse);
+      final s = await settings.get();
+      expect(s.profileSyncUid, 'uid-lama');
+    });
+  });
+}
+
+class _EnsureUser implements User {
+  _EnsureUser(this.uid, this.displayName);
+  @override
+  final String uid;
+  @override
+  final String? displayName;
+  @override
+  String? get email => 'baru@x.com';
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EnsureAuthApi implements AuthApi {
+  _EnsureAuthApi(this._uid);
+  final String? _uid;
+  String? displayName;
+
+  @override
+  User? get currentUser =>
+      _uid == null ? null : _EnsureUser(_uid, displayName);
+
+  @override
+  Future<String?> getIdToken({bool forceRefresh = false}) async => 'token';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 DebtRow _dirtyDebtRow(String id) => DebtRow(

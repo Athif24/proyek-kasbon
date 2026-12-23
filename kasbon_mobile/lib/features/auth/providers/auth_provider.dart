@@ -63,6 +63,11 @@ class AuthController extends StateNotifier<AuthActionState> {
   AuthController(this.ref) : super(const AuthActionState());
   final Ref ref;
 
+  /// Proses register yang sedang berjalan, agar sinkronisasi bisa menunggu
+  /// sampai pending & displayName tersimpan sebelum mengirim profil ke server.
+  Future<bool>? _registrationInFlight;
+  Future<bool>? get registrationInFlight => _registrationInFlight;
+
   Future<bool> signIn({required String email, required String password}) async {
     state = const AuthActionState(loading: true);
     try {
@@ -92,6 +97,28 @@ class AuthController extends StateNotifier<AuthActionState> {
   /// Register: buat akun -> simpan pending -> updateDisplayName -> (pastikan owner) -> kirim profil.
   /// Profile POST HANYA setelah updateDisplayName selesai (tidak dipicu authState).
   Future<bool> register({
+    required String nama,
+    required String email,
+    required String password,
+    String? nomorWa,
+  }) async {
+    final registration = _register(
+      nama: nama,
+      email: email,
+      password: password,
+      nomorWa: nomorWa,
+    );
+    _registrationInFlight = registration;
+    try {
+      return await registration;
+    } finally {
+      if (identical(_registrationInFlight, registration)) {
+        _registrationInFlight = null;
+      }
+    }
+  }
+
+  Future<bool> _register({
     required String nama,
     required String email,
     required String password,

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/service_providers.dart';
 import '../../../core/settings/data/settings_repository.dart';
+import '../../auth/data/auth_api.dart';
+import '../../auth/data/profile_sync_service.dart';
 import '../../auth/providers/auth_gate_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/sync_api.dart';
@@ -152,6 +154,24 @@ class SyncController extends StateNotifier<SyncUiState> {
   /// Segarkan ringkasan status dari settings & store (mis. setelah pemulihan).
   Future<void> refreshStatus() => _refreshStatus();
 
+  /// Dipanggil saat POST /auth/profile berjalan di luar engine sinkron.
+  /// Selama pengiriman, status tampil "Menyinkronkan..." (bukan "Gagal" lama).
+  void setProfileSyncing(bool sending) {
+    if (!mounted) return;
+    if (sending) {
+      state = state.copyWith(isSyncing: true);
+    } else if (_activeRun == null) {
+      state = state.copyWith(isSyncing: false);
+    }
+  }
+
+  /// Setelah profil selesai dikirim: segarkan status lalu jalankan satu siklus
+  /// sinkron agar status akhir benar-benar mencerminkan data di server.
+  Future<void> onProfileSyncFinished() async {
+    if (_activeRun == null) await _refreshStatus();
+    await triggerNow();
+  }
+
   /// Dipanggil setelah signOut berhasil: aktifkan pemicu lagi dan kosongkan
   /// status tampilan agar login ulang tanpa restart langsung bisa sinkron.
   void resetAfterSignOut() {
@@ -231,6 +251,29 @@ class SyncController extends StateNotifier<SyncUiState> {
   }
 }
 
+/// Pastikan profil akun yang sedang login ada di server sebelum sinkron.
+/// Menunggu proses register bila sedang berjalan agar pending & displayName
+/// tersimpan lebih dulu; sukses hanya bila profileSyncUid sama dengan uid login.
+Future<bool> ensureCurrentUserProfile({
+  required AuthApi auth,
+  required ProfileSyncService profileSync,
+  required SettingsRepository settings,
+  Future<bool>? registrationInFlight,
+}) async {
+  try {
+    final uid = auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return false;
+    if (registrationInFlight != null && !await registrationInFlight) {
+      return false;
+    }
+    await profileSync.syncIfNeeded();
+    final current = await settings.get();
+    return current.profileSyncUid == uid;
+  } catch (_) {
+    return false;
+  }
+}
+
 final syncStoreProvider = Provider<SyncStore>((ref) {
   return DriftSyncStore(
     ref.watch(databaseProvider),
@@ -245,15 +288,13 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
     store: ref.watch(syncStoreProvider),
     api: ref.watch(syncApiProvider),
     getIdToken: () => ref.read(authApiProvider).getIdToken(),
-    ensureProfile: () async {
-      try {
-        await ref.read(profileSyncServiceProvider).syncIfNeeded();
-        final settings = await ref.read(settingsRepositoryProvider).get();
-        return settings.profileSyncUid != null;
-      } catch (_) {
-        return false;
-      }
-    },
+    ensureProfile: () => ensureCurrentUserProfile(
+      auth: ref.read(authApiProvider),
+      profileSync: ref.read(profileSyncServiceProvider),
+      settings: ref.read(settingsRepositoryProvider),
+      registrationInFlight:
+          ref.read(authControllerProvider.notifier).registrationInFlight,
+    ),
     onPullApplied: () async {
       await ref.read(reminderSchedulerProvider).rescheduleAll();
       // Semua layar yang memantau perubahan tabel ikut refresh.
@@ -272,14 +313,40 @@ bool _isOwnerAllowed(Ref ref) {
   }
 }
 
+/// Sama seperti gate/auth: FirebaseAuth hanya dibaca bila sudah di-initialize.
+ProfileSyncService? _profileSyncIfAvailable(Ref ref) {
+  try {
+    return ref.read(profileSyncServiceProvider);
+  } catch (_) {
+    return null;
+  }
+}
+
 final syncControllerProvider =
     StateNotifierProvider<SyncController, SyncUiState>((ref) {
-  return SyncController(
+  final controller = SyncController(
     engine: ref.watch(syncEngineProvider),
     store: ref.watch(syncStoreProvider),
     settings: ref.watch(settingsRepositoryProvider),
     isOwnerAllowed: () => _isOwnerAllowed(ref),
   );
+  final profileSync = _profileSyncIfAvailable(ref);
+  if (profileSync != null) {
+    void onSendingProfileChanged() {
+      controller.setProfileSyncing(profileSync.isSendingProfile.value);
+      if (!profileSync.isSendingProfile.value) {
+        unawaited(controller.onProfileSyncFinished().catchError((_) {}));
+      }
+    }
+    profileSync.isSendingProfile.addListener(onSendingProfileChanged);
+    if (profileSync.isSendingProfile.value) {
+      controller.setProfileSyncing(true);
+    }
+    ref.onDispose(
+      () => profileSync.isSendingProfile.removeListener(onSendingProfileChanged),
+    );
+  }
+  return controller;
 });
 
 /// Dipasang di root aplikasi agar pemantauan tableUpdates aktif sepanjang app.
