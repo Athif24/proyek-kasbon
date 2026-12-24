@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../widgets/ui_button.dart';
 
 /// Scaffold gaya layar akun: header arang di atas + lembar krem radius atas 28.
 class AuthScaffold extends StatelessWidget {
@@ -29,7 +32,7 @@ class AuthScaffold extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -39,23 +42,18 @@ class AuthScaffold extends StatelessWidget {
                   ],
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontFamily: 'Pixelify Sans',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.displayFontFamily,
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: AppColors.putih,
                       height: 1.2,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFFCFC6B3),
-                      height: 1.4,
-                    ),
+                    style: AppTypography.heroLabel,
                   ),
                   if (headerBottom != null) ...[
                     const SizedBox(height: 16),
@@ -140,27 +138,22 @@ class AuthField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.arang,
-          ),
+          style: AppTypography.fieldLabel,
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 48,
+          height: AppDimens.fieldHeight,
           child: TextField(
             controller: controller,
             keyboardType: keyboardType,
             obscureText: obscureText,
             textInputAction: textInputAction,
             onChanged: onChanged,
-            style: const TextStyle(fontSize: 14, color: AppColors.arang),
+            style: AppTypography.fieldContent,
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(
+              hintStyle: AppTypography.secondary.copyWith(
                 color: AppColors.abuTeks,
-                fontSize: 14,
               ),
               filled: true,
               fillColor: Colors.white,
@@ -209,38 +202,10 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: loading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.arang,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.arang.withValues(alpha: 0.6),
-          disabledForegroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          elevation: 0,
-        ),
-        child: loading
-            ? const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-      ),
+    return UiButton(
+      label: label,
+      isLoading: loading,
+      onPressed: onPressed,
     );
   }
 }
@@ -255,23 +220,10 @@ class AuthSecondaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      width: double.infinity,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.arang,
-          side: const BorderSide(color: AppColors.arang, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-        ),
-      ),
+    return UiButton(
+      label: label,
+      variant: UiButtonVariant.secondary,
+      onPressed: onPressed,
     );
   }
 }

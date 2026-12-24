@@ -59,12 +59,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       title: 'Masuk',
       subtitle: 'Lanjutkan mencatat hutang dan piutang Anda.',
-      headerBottom: Center(
-        child: Image.asset(
-          AssetPaths.logoKasbon,
-          width: 200,
-          semanticLabel: 'Logo Kasbon',
-        ),
+      leading: Image.asset(
+        AssetPaths.logoKasbon,
+        width: 200,
+        semanticLabel: 'Logo Kasbon',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -25,49 +25,54 @@ class StatsScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            const ScreenHeader(title: 'Statistik'),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.screenPadding,
-              ),
-              child: UiSegmentedControl(
-                labels: const ['Minggu', 'Bulan', 'Tahun'],
-                selectedIndex: StatsPeriod.values.indexOf(period),
-                itemKeys: const [
-                  Key('stats-period-minggu'),
-                  Key('stats-period-bulan'),
-                  Key('stats-period-tahun'),
-                ],
-                onChanged: (index) => ref.read(statsPeriodProvider.notifier).state =
-                    StatsPeriod.values[index],
-              ),
-            ),
-            const SizedBox(height: AppDimens.mediumGap),
-            Expanded(
-              child: async.when(
-                loading: () =>
-                    const LoadingIndicator(message: 'Memuat statistik'),
-                error: (_, _) => const Center(
-                  child: Text(
-                    'Gagal memuat statistik',
-                    style: AppTypography.secondary,
-                  ),
+        child: RefreshOverlay(
+          refreshing: async.isLoading && async.hasValue,
+          child: Column(
+            children: [
+              const ScreenHeader(title: 'Statistik'),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimens.screenPadding,
                 ),
-                data: (data) {
-                  if (data.items.isEmpty) {
-                    return const UiEmptyState(
-                      key: Key('stats-empty'),
-                      title: 'Belum ada catatan',
-                      description: 'Tambahkan catatan untuk melihat statistik.',
-                    );
-                  }
-                  return _StatsContent(data: data);
-                },
+                child: UiSegmentedControl(
+                  labels: const ['Minggu', 'Bulan', 'Tahun'],
+                  selectedIndex: StatsPeriod.values.indexOf(period),
+                  itemKeys: const [
+                    Key('stats-period-minggu'),
+                    Key('stats-period-bulan'),
+                    Key('stats-period-tahun'),
+                  ],
+                  onChanged: (index) =>
+                      ref.read(statsPeriodProvider.notifier).state =
+                          StatsPeriod.values[index],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: AppDimens.mediumGap),
+              Expanded(
+                child: async.when(
+                  skipLoadingOnReload: true,
+                  loading: () =>
+                      const LoadingIndicator(message: 'Memuat statistik'),
+                  error: (_, _) => const Center(
+                    child: Text(
+                      'Gagal memuat statistik',
+                      style: AppTypography.secondary,
+                    ),
+                  ),
+                  data: (data) {
+                    if (data.items.isEmpty) {
+                      return const UiEmptyState(
+                        key: Key('stats-empty'),
+                        title: 'Belum ada catatan',
+                        description: 'Tambahkan catatan untuk melihat statistik.',
+                      );
+                    }
+                    return _StatsContent(data: data);
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

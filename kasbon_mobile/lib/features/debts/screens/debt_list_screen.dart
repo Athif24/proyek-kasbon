@@ -29,7 +29,7 @@ class DebtListScreen extends StatelessWidget {
             children: [
               ScreenHeader(
                 title: 'Daftar Hutang',
-                overflow: TextOverflow.clip,
+                overflow: TextOverflow.ellipsis,
                 action: UiRoundButton(
                   key: const Key('debts-search'),
                   icon: Icons.search,
@@ -117,62 +117,67 @@ class _DebtListTabState extends ConsumerState<_DebtListTab> {
     final query = DebtListQuery(arah: widget.arah, filter: _filter);
     final daftar = ref.watch(debtListProvider(query));
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimens.screenPadding,
+    return RefreshOverlay(
+      refreshing: daftar.isLoading && daftar.hasValue,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimens.screenPadding,
+            ),
+            child: DebtFilterBar(
+              selected: _filter,
+              onChanged: (filter) => setState(() => _filter = filter),
+            ),
           ),
-          child: DebtFilterBar(
-            selected: _filter,
-            onChanged: (filter) => setState(() => _filter = filter),
-          ),
-        ),
-        const SizedBox(height: AppDimens.mediumGap),
-        Expanded(
-          child: daftar.when(
-            data: (items) {
-              if (items.isEmpty) {
-                return UiEmptyState(
-                  title: 'Belum ada catatan',
-                  description: 'Tambah catatan pertama untuk mulai mencatat.',
-                  action: UiButton(
-                    label: 'Tambah catatan',
-                    fullWidth: false,
-                    onPressed: () => context.push(RoutePaths.debtForm),
+          const SizedBox(height: AppDimens.mediumGap),
+          Expanded(
+            child: daftar.when(
+              skipLoadingOnReload: true,
+              data: (items) {
+                if (items.isEmpty) {
+                  return UiEmptyState(
+                    title: 'Belum ada catatan',
+                    description: 'Tambah catatan pertama untuk mulai mencatat.',
+                    action: UiButton(
+                      label: 'Tambah catatan',
+                      fullWidth: false,
+                      onPressed: () => context.push(RoutePaths.debtForm),
+                    ),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(debtListProvider(query).notifier).refresh(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.screenPadding,
+                      AppDimens.mediumGap,
+                      AppDimens.screenPadding,
+                      AppDimens.screenBottomPadding,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppDimens.rowSpacing),
+                    itemBuilder: (context, index) =>
+                        DebtListItem(item: items[index]),
                   ),
                 );
-              }
-              return RefreshIndicator(
-                onRefresh: () =>
-                    ref.read(debtListProvider(query).notifier).refresh(),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppDimens.screenPadding,
-                    AppDimens.mediumGap,
-                    AppDimens.screenPadding,
-                    AppDimens.screenBottomPadding,
-                  ),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppDimens.rowSpacing),
-                  itemBuilder: (context, index) =>
-                      DebtListItem(item: items[index]),
+              },
+              loading: () =>
+                  const LoadingIndicator(message: 'Memuat catatan'),
+              error: (_, _) => Center(
+                child: UiButton(
+                  label: 'Coba lagi',
+                  fullWidth: false,
+                  onPressed: () =>
+                      ref.read(debtListProvider(query).notifier).refresh(),
                 ),
-              );
-            },
-            loading: () => const LoadingIndicator(message: 'Memuat catatan'),
-            error: (_, _) => Center(
-              child: UiButton(
-                label: 'Coba lagi',
-                fullWidth: false,
-                onPressed: () =>
-                    ref.read(debtListProvider(query).notifier).refresh(),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

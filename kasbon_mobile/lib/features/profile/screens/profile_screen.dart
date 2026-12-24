@@ -18,6 +18,7 @@ import '../../../widgets/ui_header.dart';
 import '../../../widgets/ui_status_pill.dart';
 import '../../../widgets/ui_switch.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../debts/widgets/confirm_dialog.dart';
 import '../../sync/providers/sync_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -89,7 +90,7 @@ class _ProfileBody extends ConsumerWidget {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              UiStatusPill(label: 'Lokal', tone: UiPillTone.netral),
+                              UiStatusPill(label: 'Akun', tone: UiPillTone.netral),
                               UiStatusPill(label: 'v1', tone: UiPillTone.netral),
                             ],
                           ),
@@ -107,7 +108,7 @@ class _ProfileBody extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Text(
-                    'Catatan hutang dan piutang pribadi Anda.',
+                    'Catatan tersimpan di akun Anda dan disinkronkan otomatis.',
                     style: TextStyle(fontSize: 13, color: Color(0xFFCFC6B3)),
                   ),
                 ),
@@ -131,6 +132,8 @@ class _ProfileBody extends ConsumerWidget {
                   trailing: Text(
                     syncState.statusLabel,
                     style: AppTypography.secondary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   onTap: () => _showSyncSheet(context),
                 ),
@@ -162,7 +165,14 @@ class _ProfileBody extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(settings.reminderTimeLabel, style: AppTypography.secondary),
+                      Flexible(
+                        child: Text(
+                          settings.reminderTimeLabel,
+                          style: AppTypography.secondary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       UiSwitch(
                         key: const Key('profile-reminder-switch'),
@@ -303,19 +313,11 @@ class _ProfileBody extends ConsumerWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text('Catatan di HP ini akan dihapus dan bisa diambil lagi saat masuk.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Keluar', style: TextStyle(color: AppColors.hutang)),
-          ),
-        ],
-      ),
+      title: 'Keluar dari akun?',
+      message: 'Catatan di HP ini akan dihapus dan bisa diambil lagi saat masuk.',
+      confirmLabel: 'Keluar',
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -334,19 +336,11 @@ class _ProfileBody extends ConsumerWidget {
       return;
     }
 
-    final proceedAnyway = await showDialog<bool>(
+    final proceedAnyway = await showConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Catatan belum terkirim'),
-        content: const Text('Ada catatan yang belum terkirim. Jika keluar, catatan itu hilang.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Batal')),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Tetap keluar', style: TextStyle(color: AppColors.hutang)),
-          ),
-        ],
-      ),
+      title: 'Catatan belum terkirim',
+      message: 'Ada catatan yang belum terkirim. Jika keluar, catatan itu hilang.',
+      confirmLabel: 'Tetap keluar',
     );
     if (proceedAnyway != true) {
       controller.resumeTriggers();
@@ -371,17 +365,36 @@ class _ProfileBody extends ConsumerWidget {
         progressContext = dialogContext;
         return PopScope<void>(
           canPop: false,
-          child: AlertDialog(
-            content: Row(
-              children: [
-                const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-                const SizedBox(width: 16),
-                const Expanded(child: Text('Menyiapkan keluar...')),
-              ],
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimens.screenPadding,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: AppColors.putih,
+                borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.emas,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      'Menyiapkan keluar...',
+                      style: AppTypography.secondary.copyWith(fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -631,14 +644,14 @@ class _ProfileBody extends ConsumerWidget {
               children: [
                 Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.garis, borderRadius: BorderRadius.circular(99))),
                 const SizedBox(height: 20),
-                Image.asset(AssetPaths.logoKasbon, width: 64, height: 64, semanticLabel: 'Logo Kasbon'),
+                Image.asset(AssetPaths.iconK, width: 64, height: 64, semanticLabel: 'Logo Kasbon'),
                 const SizedBox(height: 12),
                 Text('Kasbon', style: AppTypography.sectionTitle.copyWith(fontSize: 20)),
                 const SizedBox(height: 4),
                 Text('Versi ${AppConstants.appVersion}', style: AppTypography.secondary),
                 const SizedBox(height: 16),
                 const Text(
-                  'Aplikasi pencatat hutang dan piutang pribadi. Data disimpan di perangkat Anda.',
+                  'Aplikasi pencatat hutang dan piutang yang tersimpan di akun Anda dan disinkronkan otomatis.',
                   style: AppTypography.secondary,
                   textAlign: TextAlign.center,
                 ),
@@ -722,9 +735,24 @@ class _SettingRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: labelColor ?? AppColors.arang)),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: labelColor ?? AppColors.arang),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            if (trailing != null) trailing! else if (showChevron) const Icon(Icons.chevron_right, color: AppColors.abuTeks),
+            if (trailing != null)
+              LayoutBuilder(
+                builder: (context, constraints) => ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.45,
+                  ),
+                  child: trailing!,
+                ),
+              )
+            else if (showChevron)
+              const Icon(Icons.chevron_right, color: AppColors.abuTeks),
           ],
         ),
       ),

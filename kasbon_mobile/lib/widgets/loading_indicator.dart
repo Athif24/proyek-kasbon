@@ -23,3 +23,39 @@ class LoadingIndicator extends StatelessWidget {
     );
   }
 }
+
+/// Garis tipis di tepi atas saat refresh berlangsung sementara data lama tetap tampil.
+/// Memakai Stack agar kemunculannya tidak menggeser konten.
+class RefreshOverlay extends StatelessWidget {
+  const RefreshOverlay({
+    super.key,
+    required this.refreshing,
+    required this.child,
+  });
+
+  final bool refreshing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        if (refreshing)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SizedBox(
+              height: 2.5,
+              child: LinearProgressIndicator(
+                minHeight: 2.5,
+                color: AppColors.emas,
+                backgroundColor: Colors.transparent,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

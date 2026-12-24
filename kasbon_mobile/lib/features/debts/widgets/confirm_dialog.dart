@@ -14,6 +14,7 @@ Future<bool?> showConfirmDialog({
   required String message,
   required String confirmLabel,
   Future<void> Function()? onConfirm,
+  UiButtonVariant confirmVariant = UiButtonVariant.danger,
 }) {
   return showDialog<bool>(
     context: context,
@@ -24,6 +25,7 @@ Future<bool?> showConfirmDialog({
         message: message,
         confirmLabel: confirmLabel,
         onConfirm: onConfirm,
+        confirmVariant: confirmVariant,
       );
     },
   );
@@ -35,12 +37,14 @@ class _ConfirmDialog extends StatefulWidget {
     required this.message,
     required this.confirmLabel,
     this.onConfirm,
+    this.confirmVariant = UiButtonVariant.danger,
   });
 
   final String title;
   final String message;
   final String confirmLabel;
   final Future<void> Function()? onConfirm;
+  final UiButtonVariant confirmVariant;
 
   @override
   State<_ConfirmDialog> createState() => _ConfirmDialogState();
@@ -92,25 +96,37 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
               style: AppTypography.secondary.copyWith(fontSize: 14, height: 1.5),
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: UiButton(
-                    label: 'Batal',
-                    variant: UiButtonVariant.secondary,
-                    onPressed: _loading ? null : () => Navigator.of(context).pop(false),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: UiButton(
-                    label: widget.confirmLabel,
-                    variant: UiButtonVariant.danger,
-                    isLoading: _loading,
-                    onPressed: _loading ? null : _handleConfirm,
-                  ),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final tombol = UiButton(
+                  label: 'Batal',
+                  variant: UiButtonVariant.secondary,
+                  onPressed: _loading ? null : () => Navigator.of(context).pop(false),
+                );
+                final konfirmasi = UiButton(
+                  label: widget.confirmLabel,
+                  variant: widget.confirmVariant,
+                  isLoading: _loading,
+                  onPressed: _loading ? null : _handleConfirm,
+                );
+                if (constraints.maxWidth < 260) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      tombol,
+                      const SizedBox(height: 12),
+                      konfirmasi,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: tombol),
+                    const SizedBox(width: 12),
+                    Expanded(child: konfirmasi),
+                  ],
+                );
+              },
             ),
           ],
         ),

@@ -134,7 +134,11 @@ class _DebtSearchScreenState extends ConsumerState<DebtSearchScreen> {
             ),
             const SizedBox(height: AppDimens.mediumGap),
             Expanded(
-              child: _buildBody(asyncHutang, asyncPiutang),
+              child: RefreshOverlay(
+                refreshing: (asyncHutang.isLoading && asyncHutang.hasValue) ||
+                    (asyncPiutang.isLoading && asyncPiutang.hasValue),
+                child: _buildBody(asyncHutang, asyncPiutang),
+              ),
             ),
           ],
         ),
@@ -146,7 +150,10 @@ class _DebtSearchScreenState extends ConsumerState<DebtSearchScreen> {
     AsyncValue<List<DebtWithPayments>> asyncHutang,
     AsyncValue<List<DebtWithPayments>> asyncPiutang,
   ) {
-    if (asyncHutang.isLoading || asyncPiutang.isLoading) {
+    final pemuatanPertama =
+        (asyncHutang.isLoading && !asyncHutang.hasValue) ||
+            (asyncPiutang.isLoading && !asyncPiutang.hasValue);
+    if (pemuatanPertama) {
       return const LoadingIndicator(message: 'Memuat catatan');
     }
     if (asyncHutang.hasError || asyncPiutang.hasError) {

@@ -18,6 +18,7 @@ import '../../../widgets/ui_card.dart';
 import '../../../widgets/ui_filter_chip.dart';
 import '../../../widgets/ui_header.dart';
 import '../../../widgets/ui_round_button.dart';
+import '../../debts/widgets/confirm_dialog.dart';
 import '../providers/backup_provider.dart';
 
 class BackupExportScreen extends ConsumerStatefulWidget {
@@ -53,11 +54,13 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
                 onPressed: () => context.pop(),
               ),
               maxLines: 2,
-              overflow: TextOverflow.clip,
+              overflow: TextOverflow.ellipsis,
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
+              child: RefreshOverlay(
+                refreshing: sectionsAsync.isLoading && sectionsAsync.hasValue,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
                   AppDimens.screenPadding,
                   0,
                   AppDimens.screenPadding,
@@ -206,6 +209,7 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
                         ),
                         const SizedBox(height: AppDimens.cardPadding),
                         sectionsAsync.when(
+                          skipLoadingOnReload: true,
                           loading: () => const Padding(
                             padding: EdgeInsets.all(AppDimens.cardPadding),
                             child: Center(
@@ -241,6 +245,7 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           ],
@@ -299,24 +304,13 @@ class _BackupExportScreenState extends ConsumerState<BackupExportScreen> {
 
     final data = validation.data!;
     if (!mounted) return;
-    final setuju = await showDialog<bool>(
+    final setuju = await showConfirmDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Pulihkan cadangan'),
-        content: Text(
+      title: 'Pulihkan cadangan',
+      message:
           'Ditemukan ${data.debts.length} catatan dan ${data.payments.length} pembayaran. Gabungkan?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Gabungkan'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Gabungkan',
+      confirmVariant: UiButtonVariant.primary,
     );
     if (setuju != true || !mounted) return;
 

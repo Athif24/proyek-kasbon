@@ -75,14 +75,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return AuthScaffold(
       title: 'Buat akun',
       subtitle: 'Cukup satu kali, lalu tetap masuk di perangkat ini.',
-      headerBottom: Align(
-        alignment: Alignment.centerLeft,
-        child: Image.asset(
-          AssetPaths.logoKasbon,
-          width: 48,
-          height: 48,
-          semanticLabel: 'Logo Kasbon',
-        ),
+      leading: Image.asset(
+        AssetPaths.iconK,
+        width: 48,
+        height: 48,
+        semanticLabel: 'Logo Kasbon',
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

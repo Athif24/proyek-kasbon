@@ -88,7 +88,11 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
             ),
             const SizedBox(height: AppDimens.mediumGap),
             Expanded(
-              child: _buildBody(context, asyncHutang, asyncPiutang, settings),
+              child: RefreshOverlay(
+                refreshing: (asyncHutang.isLoading && asyncHutang.hasValue) ||
+                    (asyncPiutang.isLoading && asyncPiutang.hasValue),
+                child: _buildBody(context, asyncHutang, asyncPiutang, settings),
+              ),
             ),
           ],
         ),
@@ -102,7 +106,10 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     AsyncValue<List<DebtWithPayments>> asyncPiutang,
     AppSettingsData settings,
   ) {
-    if (asyncHutang.isLoading || asyncPiutang.isLoading) {
+    final pemuatanPertama =
+        (asyncHutang.isLoading && !asyncHutang.hasValue) ||
+            (asyncPiutang.isLoading && !asyncPiutang.hasValue);
+    if (pemuatanPertama) {
       return const LoadingIndicator(message: 'Memuat notifikasi');
     }
     if (asyncHutang.hasError || asyncPiutang.hasError) {
